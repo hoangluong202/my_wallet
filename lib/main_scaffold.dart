@@ -79,7 +79,16 @@ class _MainScaffoldState extends State<MainScaffold> {
           index: _selectedIndex,
           children: [
             for (var index = 0; index < _pages.length; index++)
-              _pages[index] ?? const SizedBox.shrink(),
+              IgnorePointer(
+                ignoring: index != _selectedIndex,
+                child: AnimatedOpacity(
+                  key: ValueKey(index),
+                  opacity: index == _selectedIndex ? 1 : 0,
+                  duration: const Duration(milliseconds: 160),
+                  curve: Curves.easeOut,
+                  child: _pages[index] ?? const SizedBox.shrink(),
+                ),
+              ),
           ],
         ),
       ),

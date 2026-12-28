@@ -29,21 +29,28 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey[50],
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            const SizedBox(height: 12),
-            MonthlySpendingComparisonCard(
-              transactionsStream: _transactionsViewModel.watchAllTransactions(),
-              budgetsStream: getIt<BudgetViewModel>().watchBudgetDefinitions(),
-            ),
-            const SizedBox(height: 12),
-            _buildIncomeExpenseChart(context),
-            const SizedBox(height: 12),
-            _buildCategoryPieChart(context),
-            const SizedBox(height: 16),
-          ],
-        ),
+      body: ListView.builder(
+        padding: const EdgeInsets.only(top: 12, bottom: 16),
+        itemCount: 5,
+        itemBuilder: (context, index) {
+          switch (index) {
+            case 0:
+              return MonthlySpendingComparisonCard(
+                transactionsStream: _transactionsViewModel
+                    .watchAllTransactions(),
+                budgetsStream: getIt<BudgetViewModel>()
+                    .watchBudgetDefinitions(),
+              );
+            case 1:
+              return const SizedBox(height: 12);
+            case 2:
+              return _buildIncomeExpenseChart(context);
+            case 3:
+              return const SizedBox(height: 12);
+            default:
+              return _buildCategoryPieChart(context);
+          }
+        },
       ),
     );
   }
