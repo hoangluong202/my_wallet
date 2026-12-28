@@ -61,8 +61,11 @@ class AddTransactionController {
       _allCategories = (results[0] as List<CategoryViewData>)
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
-      _allWallets = (results[1] as List<WalletViewData>)
-        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      _allWallets =
+          (results[1] as List<WalletViewData>)
+              .where((wallet) => !wallet.isArchived)
+              .toList()
+            ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
       // Set default selections if data exists
       if (_allCategories.isNotEmpty && _allWallets.isNotEmpty) {

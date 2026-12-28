@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../features/auth/presentation/login/login_page.dart';
 import '../../main_scaffold.dart';
 import '../../features/transactions/presentation/form/add_transaction_page.dart';
 import '../../features/wallets/presentation/form/wallet_form_page.dart';
 import '../../features/wallets/presentation/detail/wallet_detail_page.dart';
 import '../../features/wallets/presentation/history/wallet_history_page.dart';
 import '../../features/wallets/presentation/model/wallet_view_data.dart';
-import '../di/injector.dart';
 
 class AppRouter {
-  static const String login = '/login';
   static const String main = '/';
   static const String addTransaction = '/add-transaction';
   static const String addWallet = '/add-wallet';
@@ -19,11 +16,6 @@ class AppRouter {
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
-      case login:
-        return MaterialPageRoute(
-          builder: (_) => LoginPage(viewModel: getIt.get()),
-        );
-
       case main:
         return MaterialPageRoute(builder: (_) => const MainScaffold());
 

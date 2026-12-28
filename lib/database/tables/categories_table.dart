@@ -19,6 +19,6 @@ class Categories extends Table {
   List<String> get customConstraints => [
     'CHECK(length(name) >= 2)',
     "CHECK(type IN ('expense', 'income', 'debt', 'loan'))",
-    'FOREIGN KEY(parentCategoryId) REFERENCES categories(id) ON DELETE SET NULL', // NK: FK constraint - allows multiple children
+    'FOREIGN KEY(parent_category_id) REFERENCES categories(id) ON DELETE SET NULL',
   ];
 }

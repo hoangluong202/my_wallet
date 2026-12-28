@@ -140,10 +140,12 @@ class _HierarchicalCategoryPickerState
                 hasChildren: hasChildren,
                 onTap: () {
                   setState(() {
-                    _expandedParentId = hasChildren ? category.id : null;
+                    _expandedParentId = hasChildren
+                        ? (isActive ? null : category.id)
+                        : null;
                     if (!hasChildren) _isOpen = false;
                   });
-                  if (!hasChildren) widget.onSelected(category);
+                  widget.onSelected(category);
                 },
               );
             }),

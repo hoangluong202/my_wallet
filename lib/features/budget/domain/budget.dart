@@ -12,6 +12,24 @@ class Budget {
   // Resolved category (joined from categories table)
   final Category? category;
 
+  Budget copyWith({
+    String? categoryId,
+    int? estimatedAmount,
+    DateTime? startDate,
+    DateTime? endDate,
+    DateTime? updatedAt,
+    Category? category,
+  }) => Budget(
+    id: id,
+    categoryId: categoryId ?? this.categoryId,
+    estimatedAmount: estimatedAmount ?? this.estimatedAmount,
+    startDate: startDate ?? this.startDate,
+    endDate: endDate ?? this.endDate,
+    createdAt: createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    category: category ?? this.category,
+  );
+
   Budget({
     required this.id,
     required this.categoryId,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../wallets/presentation/list/wallets_page.dart';
 import '../../categories/presentation/list/categories_page.dart';
+import '../../wallets/presentation/list/debt_loans_page.dart';
 
 class UserPage extends StatelessWidget {
   const UserPage({super.key});
@@ -21,6 +22,17 @@ class UserPage extends StatelessWidget {
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const WalletsPage()),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _MenuTile(
+            icon: Icons.handshake_outlined,
+            iconColor: Colors.teal,
+            title: 'Debts and loans',
+            subtitle: 'Track repayments and collections',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const DebtLoansPage()),
             ),
           ),
           const SizedBox(height: 10),

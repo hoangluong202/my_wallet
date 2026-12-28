@@ -9,6 +9,7 @@ class WalletFormViewModel extends ChangeNotifier {
 
   final TextEditingController nameController;
   final TextEditingController balanceController;
+  final TextEditingController balanceAdjustmentNoteController;
   final bool isEditMode;
   final WalletViewData? existingWallet;
 
@@ -30,7 +31,8 @@ class WalletFormViewModel extends ChangeNotifier {
        nameController = TextEditingController(text: existingWallet?.name ?? ''),
        balanceController = TextEditingController(
          text: existingWallet != null ? _formatVND(existingWallet.balance) : '',
-       ) {
+       ),
+       balanceAdjustmentNoteController = TextEditingController() {
     if (existingWallet != null) {
       _selectedIcon = existingWallet!.icon;
       _selectedIconColor = existingWallet!.color;
@@ -63,15 +65,13 @@ class WalletFormViewModel extends ChangeNotifier {
   }
 
   String? validateBalance(String? value) {
+    if (!isEditMode) return null;
     if (value == null || value.isEmpty) {
-      return 'Please enter ${isEditMode ? 'a' : 'an initial'} balance';
+      return 'Please enter a balance';
     }
     final cleanValue = int.tryParse(value.replaceAll('.', ''));
     if (cleanValue == null) {
       return 'Please enter a valid number';
-    }
-    if (cleanValue < 0) {
-      return 'Balance cannot be negative';
     }
     return null;
   }
@@ -95,7 +95,7 @@ class WalletFormViewModel extends ChangeNotifier {
       final wallet = Wallet(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         name: nameController.text.trim(),
-        balance: _parseBalance(),
+        balance: 0,
         iconCode: _selectedIcon.codePoint,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
@@ -126,11 +126,15 @@ class WalletFormViewModel extends ChangeNotifier {
         name: nameController.text.trim(),
         balance: _parseBalance(),
         iconCode: _selectedIcon.codePoint,
+        isArchived: existingWallet!.isArchived,
         createdAt: existingWallet!.createdAt,
         updatedAt: DateTime.now(),
       );
 
-      await _repository.updateWallet(wallet);
+      await _repository.updateWallet(
+        wallet,
+        adjustmentNote: balanceAdjustmentNoteController.text,
+      );
       _setLoading(false);
       return true;
     } catch (e) {
@@ -190,6 +194,7 @@ class WalletFormViewModel extends ChangeNotifier {
   void dispose() {
     nameController.dispose();
     balanceController.dispose();
+    balanceAdjustmentNoteController.dispose();
     super.dispose();
   }
 }

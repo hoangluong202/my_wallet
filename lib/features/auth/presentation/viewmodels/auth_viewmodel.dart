@@ -1,18 +1,16 @@
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:flutter/material.dart';
 import '../../data/repositories/auth_repository.dart';
-import '../../../../database/app_database.dart';
 
 class AuthViewModel extends ChangeNotifier {
   final AuthRepository _authRepository;
-  final AppDatabase _database;
 
   firebase_auth.User? _currentUser;
   bool _isLoading = false;
   String? _error;
   bool _isAuthenticated = false;
 
-  AuthViewModel(this._authRepository,this._database) {
+  AuthViewModel(this._authRepository) {
     _initializeAuth();
   }
 
@@ -62,9 +60,6 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Clear all local data (wallets, users, etc.)
-      // await _database.clearAllData();
-
       // Sign out from Firebase
       await _authRepository.signOut();
 

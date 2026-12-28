@@ -1,0 +1,16 @@
+import '../../domain/debt_obligation.dart';
+import '../../domain/debt_repayment.dart';
+
+abstract class DebtRepository {
+  Stream<List<DebtObligation>> watchObligations();
+  Stream<List<DebtRepayment>> watchRepayments(String obligationId);
+  Future<String> addRepayment({
+    required String obligationId,
+    required String walletId,
+    required int amount,
+    required DateTime date,
+    String? note,
+  });
+  Future<void> updateRepayment(DebtRepayment repayment);
+  Future<void> deleteRepayment(String repaymentId);
+}

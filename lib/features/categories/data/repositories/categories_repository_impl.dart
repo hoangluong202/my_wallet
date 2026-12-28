@@ -8,6 +8,16 @@ class CategoriesRepositoryImpl implements CategoriesRepository {
 
   CategoriesRepositoryImpl(this._database);
 
+  Future<bool> _hasTransactionOrBudget(String categoryId) async {
+    final hasTransactions =
+        await _database.transactionDao.countTransactionsByCategory(categoryId) >
+        0;
+    final hasBudgets = (await _database.budgetDao.getBudgetsByCategory(
+      categoryId,
+    )).isNotEmpty;
+    return hasTransactions || hasBudgets;
+  }
+
   @override
   Future<List<Category>> getCategories() async {
     final categoriesData = await _database.categoryDao.getAllCategories();
@@ -61,6 +71,14 @@ class CategoriesRepositoryImpl implements CategoriesRepository {
 
   @override
   Future<void> updateCategory(Category category) async {
+    final existing = await _database.categoryDao.getCategoryById(category.id);
+    if (existing == null) throw StateError('Category not found');
+    if (existing.type != category.type.name &&
+        await _hasTransactionOrBudget(category.id)) {
+      throw StateError(
+        'A category used by transactions or budgets cannot change type',
+      );
+    }
     final model = CategoryModel.toCompanion(category);
     await _database.categoryDao.updateCategory(model);
   }
@@ -137,6 +155,14 @@ class CategoriesRepositoryImpl implements CategoriesRepository {
 
   @override
   Future<void> updateCategoryWithValidation(Category category) async {
+    final existing = await _database.categoryDao.getCategoryById(category.id);
+    if (existing == null) throw StateError('Category not found');
+    if (existing.type != category.type.name &&
+        await _hasTransactionOrBudget(category.id)) {
+      throw StateError(
+        'A category used by transactions or budgets cannot change type',
+      );
+    }
     // Validate parent category if provided
     if (category.parentCategoryId != null) {
       await _validateParentCategory(category);

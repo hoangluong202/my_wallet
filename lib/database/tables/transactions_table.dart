@@ -13,7 +13,7 @@ class Transactions extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
- 
+
   @override
   List<String> get customConstraints => [
     'FOREIGN KEY (category_id) REFERENCES categories(id)',

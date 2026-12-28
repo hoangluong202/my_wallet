@@ -43,8 +43,11 @@ class BudgetViewModel extends ChangeNotifier {
 
   // ─── Streams ─────────────────────────────────────────────────────────────
 
-  Stream<List<BudgetViewData>> watchAllBudgets() {
-    return _budgetRepository.watchAllBudgets().asyncMap(_enrichBudgets);
+  Stream<List<BudgetViewData>> watchAllBudgets([DateTime? month]) {
+    final selectedMonth = month ?? DateTime.now();
+    return _budgetRepository
+        .watchBudgetsForMonth(selectedMonth)
+        .asyncMap(_enrichBudgets);
   }
 
   /// A lightweight budget stream for screens that only need budget limits.
@@ -52,9 +55,9 @@ class BudgetViewModel extends ChangeNotifier {
   /// Unlike [watchAllBudgets], this does not query transactions to calculate
   /// spending for every budget.
   Stream<List<BudgetViewData>> watchBudgetDefinitions() {
-    return _budgetRepository.watchAllBudgets().map(
-      (budgets) => budgets.map(BudgetViewData.fromDomain).toList(),
-    );
+    return _budgetRepository
+        .watchBudgetsForMonth(DateTime.now())
+        .map((budgets) => budgets.map(BudgetViewData.fromDomain).toList());
   }
 
   Stream<BudgetViewData?> watchBudgetById(String id) {

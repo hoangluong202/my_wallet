@@ -4,6 +4,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../detail/transaction_details_page.dart';
 import '../model/transaction_view_data.dart';
 import 'transaction_date_groups.dart';
+import 'category_transaction_breakdown.dart';
 
 class TransactionCollectionPage extends StatelessWidget {
   const TransactionCollectionPage({
@@ -15,6 +16,7 @@ class TransactionCollectionPage extends StatelessWidget {
     required this.startDate,
     required this.endDate,
     required this.transactionsStream,
+    this.groupByCategory = false,
   });
 
   final String title;
@@ -24,6 +26,7 @@ class TransactionCollectionPage extends StatelessWidget {
   final DateTime startDate;
   final DateTime endDate;
   final Stream<List<TransactionViewData>> transactionsStream;
+  final bool groupByCategory;
 
   @override
   Widget build(BuildContext context) {
@@ -66,17 +69,17 @@ class TransactionCollectionPage extends StatelessWidget {
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                     children: [
-                      TransactionDateGroups(
-                        transactions: transactions,
-                        onTransactionTap: (transaction) => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => TransactionDetailsPage(
-                              transactionId: transaction.id,
-                            ),
-                          ),
+                      if (groupByCategory)
+                        CategoryTransactionBreakdown(
+                          categoryName: categoryName,
+                          transactions: transactions,
+                          onTransactionTap: _openTransaction(context),
+                        )
+                      else
+                        TransactionDateGroups(
+                          transactions: transactions,
+                          onTransactionTap: _openTransaction(context),
                         ),
-                      ),
                     ],
                   );
                 },
@@ -87,6 +90,14 @@ class TransactionCollectionPage extends StatelessWidget {
       ),
     );
   }
+
+  ValueChanged<TransactionViewData> _openTransaction(BuildContext context) =>
+      (transaction) => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TransactionDetailsPage(transactionId: transaction.id),
+        ),
+      );
 }
 
 class _Header extends StatelessWidget {

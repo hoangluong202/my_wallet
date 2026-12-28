@@ -1,10 +1,11 @@
 import 'package:drift/drift.dart';
 import '../app_database.dart';
 import '../tables/wallets_table.dart';
+import '../tables/transactions_table.dart';
 
 part 'wallet_dao.g.dart';
 
-@DriftAccessor(tables: [Wallets])
+@DriftAccessor(tables: [Wallets, Transactions])
 class WalletDao extends DatabaseAccessor<AppDatabase> with _$WalletDaoMixin {
   WalletDao(super.db);
 
@@ -67,6 +68,35 @@ class WalletDao extends DatabaseAccessor<AppDatabase> with _$WalletDaoMixin {
 
   Future<int> deleteWallet(String id) async {
     return (delete(wallets)..where((t) => t.id.equals(id))).go();
+  }
+
+  Future<int> countTransactions(String walletId) async {
+    final query = selectOnly(transactions)
+      ..addColumns([transactions.id.count()])
+      ..where(transactions.walletId.equals(walletId));
+    final row = await query.getSingle();
+    return row.read(transactions.id.count()) ?? 0;
+  }
+
+  Future<int> setArchived(String id, bool value) {
+    return (update(wallets)..where((t) => t.id.equals(id))).write(
+      WalletsCompanion(
+        isArchived: Value(value),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<List<WalletData>> getActiveWallets() {
+    return (select(wallets)
+          ..where((wallet) => wallet.isArchived.equals(false))
+          ..orderBy([
+            (wallet) => OrderingTerm(
+              expression: wallet.createdAt,
+              mode: OrderingMode.desc,
+            ),
+          ]))
+        .get();
   }
 
   Future<int> deleteAllWallets() async {

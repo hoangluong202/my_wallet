@@ -328,6 +328,7 @@ class CategoryExpensePieChart extends StatelessWidget {
                 selectedMonth.year,
                 selectedMonth.month,
               ),
+          groupByCategory: true,
         ),
       ),
     );

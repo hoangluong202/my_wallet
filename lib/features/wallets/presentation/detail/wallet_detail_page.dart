@@ -4,6 +4,7 @@ import 'package:my_wallet/features/wallets/presentation/form/transfer_money_page
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/widgets/header/detail_header.dart';
 import 'wallet_info_card.dart';
+import 'balance_adjustment_history.dart';
 import '../model/wallet_view_data.dart';
 import '../list/wallets_viewmodel.dart';
 import '../../data/repositories/wallet_repository.dart';
@@ -121,11 +122,11 @@ class _WalletDetailPageState extends State<WalletDetailPage> {
                   title: 'Wallet Details',
                   onBack: () => Navigator.pop(context),
                   onEdit: () => _navigateToEdit(context, wallet),
-                  onDelete: () => _showDeleteConfirmation(context, wallet),
+                  onDelete: () => _showArchiveConfirmation(context, wallet),
                 ),
                 _buildContent(context, wallet),
                 const Expanded(child: SizedBox.expand()),
-                _buildTransferButton(context, wallet),
+                if (!wallet.isArchived) _buildTransferButton(context, wallet),
               ],
             );
           },
@@ -170,7 +171,16 @@ class _WalletDetailPageState extends State<WalletDetailPage> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [WalletInfoCard(wallet: wallet)],
+          children: [
+            WalletInfoCard(wallet: wallet),
+            const SizedBox(height: 12),
+            StreamBuilder(
+              stream: _viewModel.watchBalanceAdjustments(wallet.id),
+              builder: (context, snapshot) => BalanceAdjustmentHistory(
+                adjustments: snapshot.data ?? const [],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -198,35 +208,37 @@ class _WalletDetailPageState extends State<WalletDetailPage> {
     );
   }
 
-  Future<void> _showDeleteConfirmation(
+  Future<void> _showArchiveConfirmation(
     BuildContext context,
     WalletViewData wallet,
   ) async {
     final confirmed = await context.showConfirmDialog(
-      title: 'Delete Wallet?',
-      content:
-          'Are you sure you want to delete "${wallet.name}"?\n\n'
-          'Note: You can only delete a wallet if there are no transactions using it. '
-          'This action cannot be undone.',
-      confirmText: 'Delete',
+      title: wallet.isArchived ? 'Restore Wallet?' : 'Archive Wallet?',
+      content: wallet.isArchived
+          ? 'Restore "${wallet.name}" so it can be used for new transactions?'
+          : 'Archive "${wallet.name}"? Its history will remain available, and it will no longer be selectable for new transactions.',
+      confirmText: wallet.isArchived ? 'Restore' : 'Archive',
       cancelText: 'Cancel',
-      isDangerous: true,
+      isDangerous: !wallet.isArchived,
     );
 
     if (confirmed == true && context.mounted) {
-      await _deleteWallet(wallet.id);
+      await _setArchived(wallet);
     }
   }
 
-  Future<void> _deleteWallet(String walletId) async {
+  Future<void> _setArchived(WalletViewData wallet) async {
     try {
-      await _viewModel.deleteWallet(walletId);
+      if (wallet.isArchived) {
+        await _viewModel.unarchiveWallet(wallet.id);
+      } else {
+        await _viewModel.archiveWallet(wallet.id);
+      }
 
       if (mounted) {
-        Navigator.pop(context);
         SuccessNotification.show(
           context: context,
-          message: 'Wallet deleted successfully!',
+          message: wallet.isArchived ? 'Wallet restored.' : 'Wallet archived.',
           duration: const Duration(seconds: 2),
         );
       }
@@ -234,7 +246,7 @@ class _WalletDetailPageState extends State<WalletDetailPage> {
       if (mounted) {
         ErrorNotification.show(
           context: context,
-          message: 'Failed to delete wallet: $e',
+          message: 'Failed to update wallet: $e',
           duration: const Duration(seconds: 2),
         );
       }

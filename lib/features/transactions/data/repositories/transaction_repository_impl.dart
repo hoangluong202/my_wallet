@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
 import '../../domain/transaction.dart';
 import '../../../wallets/domain/wallet.dart';
 import '../../../categories/domain/category.dart';
@@ -11,6 +12,28 @@ class TransactionRepositoryImpl implements TransactionRepository {
   final AppDatabase _database;
 
   TransactionRepositoryImpl(this._database);
+
+  int _applyBalanceEffect(int balance, CategoryType type, int amount) {
+    switch (type) {
+      case CategoryType.expense:
+      case CategoryType.loan:
+        return balance - amount;
+      case CategoryType.income:
+      case CategoryType.debt:
+        return balance + amount;
+    }
+  }
+
+  int _reverseBalanceEffect(int balance, CategoryType type, int amount) {
+    switch (type) {
+      case CategoryType.expense:
+      case CategoryType.loan:
+        return balance + amount;
+      case CategoryType.income:
+      case CategoryType.debt:
+        return balance - amount;
+    }
+  }
 
   // Private helper methods to map TransactionJoinedModel to Transaction domain
   Transaction _mapToDomain(TransactionJoinedModel joinedData) {
@@ -34,6 +57,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       name: joinedData.category.name,
       type: categoryType,
       iconCode: joinedData.category.iconCode,
+      parentCategoryId: joinedData.category.parentCategoryId,
       createdAt: joinedData.category.createdAt,
       updatedAt: joinedData.category.updatedAt,
     );
@@ -89,6 +113,38 @@ class TransactionRepositoryImpl implements TransactionRepository {
     } catch (e) {
       throw Exception('Failed to watch transactions: $e');
     }
+  }
+
+  @override
+  Stream<List<Transaction>> watchTransactionsByCategoryTree(
+    String categoryName,
+    DateTime startDate,
+    DateTime endDate,
+  ) {
+    return watchAllTransactions().asyncMap((transactions) async {
+      final categories = await _database.categoryDao.getAllCategories();
+      final parent = categories
+          .where(
+            (item) =>
+                item.name == categoryName && item.parentCategoryId == null,
+          )
+          .firstOrNull;
+      if (parent == null) return <Transaction>[];
+      final ids = <String>{
+        parent.id,
+        ...categories
+            .where((item) => item.parentCategoryId == parent.id)
+            .map((item) => item.id),
+      };
+      return transactions
+          .where(
+            (transaction) =>
+                ids.contains(transaction.category.id) &&
+                !transaction.transactionDate.isBefore(startDate) &&
+                transaction.transactionDate.isBefore(endDate),
+          )
+          .toList();
+    });
   }
 
   @override
@@ -169,23 +225,22 @@ class TransactionRepositoryImpl implements TransactionRepository {
         if (wallet == null) {
           throw Exception('Wallet not found');
         }
+        if (wallet.isArchived) {
+          throw StateError(
+            'An archived wallet cannot receive new transactions',
+          );
+        }
 
         final categoryType = CategoryType.values.firstWhere(
           (e) => e.name == category.type,
           orElse: () => CategoryType.expense,
         );
 
-        int newBalance;
-        switch (categoryType) {
-          case CategoryType.expense:
-          case CategoryType.loan:
-            newBalance = wallet.balance - transaction.amount;
-            break;
-          case CategoryType.income:
-          case CategoryType.debt:
-            newBalance = wallet.balance + transaction.amount;
-            break;
-        }
+        final newBalance = _applyBalanceEffect(
+          wallet.balance,
+          categoryType,
+          transaction.amount,
+        );
 
         await _database.walletDao.updateWallet(
           WalletsCompanion(
@@ -198,6 +253,19 @@ class TransactionRepositoryImpl implements TransactionRepository {
           ),
         );
 
+        if (categoryType == CategoryType.debt ||
+            categoryType == CategoryType.loan) {
+          await _database.debtDao.insertObligation(
+            DebtObligationsCompanion.insert(
+              id: const Uuid().v4(),
+              principalTransactionId: transaction.id,
+              type: categoryType.name,
+              principal: transaction.amount,
+              createdAt: transaction.transactionDate,
+            ),
+          );
+        }
+
         return transaction.id;
       });
     } catch (e) {
@@ -208,11 +276,9 @@ class TransactionRepositoryImpl implements TransactionRepository {
   @override
   Future<void> updateTransaction(TransactionPayload transaction) async {
     try {
-      print('Updating transaction: ${transaction.id}');
       await _database.transaction(() async {
         final oldTransactionData = await _database.transactionDao
             .getTransactionById(transaction.id);
-        print('Old transaction data: $oldTransactionData');
         if (oldTransactionData == null) {
           throw Exception('Transaction not found');
         }
@@ -232,23 +298,20 @@ class TransactionRepositoryImpl implements TransactionRepository {
           oldTransaction.walletId,
         );
 
-        if (oldWallet != null) {
+        if (oldWallet == null) {
+          throw Exception('Wallet not found');
+        }
+        {
           final oldCategoryType = CategoryType.values.firstWhere(
             (e) => e.name == oldCategory.type,
             orElse: () => CategoryType.expense,
           );
 
-          int revertedBalance;
-          switch (oldCategoryType) {
-            case CategoryType.expense:
-            case CategoryType.loan:
-              revertedBalance = oldWallet.balance + oldTransaction.amount;
-              break;
-            case CategoryType.income:
-            case CategoryType.debt:
-              revertedBalance = oldWallet.balance - oldTransaction.amount;
-              break;
-          }
+          final revertedBalance = _reverseBalanceEffect(
+            oldWallet.balance,
+            oldCategoryType,
+            oldTransaction.amount,
+          );
 
           await _database.walletDao.updateWallet(
             WalletsCompanion(
@@ -269,23 +332,64 @@ class TransactionRepositoryImpl implements TransactionRepository {
         if (newWallet == null) {
           throw Exception('Wallet not found');
         }
+        if (newWallet.isArchived && newWallet.id != oldWallet.id) {
+          throw StateError('An archived wallet cannot receive a transaction');
+        }
 
         final newCategoryType = CategoryType.values.firstWhere(
           (e) => e.name == newCategory.type,
           orElse: () => CategoryType.expense,
         );
 
-        int newBalance;
-        switch (newCategoryType) {
-          case CategoryType.expense:
-          case CategoryType.loan:
-            newBalance = newWallet.balance - transaction.amount;
-            break;
-          case CategoryType.income:
-          case CategoryType.debt:
-            newBalance = newWallet.balance + transaction.amount;
-            break;
+        final obligation = await _database.debtDao.getByPrincipalTransaction(
+          transaction.id,
+        );
+        if (obligation != null) {
+          final repaid = await _database.debtDao.totalRepaid(obligation.id);
+          final remainsDebt =
+              newCategoryType == CategoryType.debt ||
+              newCategoryType == CategoryType.loan;
+          if (repaid > 0 &&
+              (!remainsDebt ||
+                  repaid > transaction.amount ||
+                  newCategoryType.name != obligation.type)) {
+            throw StateError(
+              'A principal transaction with repayments cannot change type or fall below the repaid amount',
+            );
+          }
+          if (!remainsDebt) {
+            await _database.debtDao.deleteObligation(obligation.id);
+          } else {
+            await _database.debtDao.updateObligation(
+              DebtObligationsCompanion(
+                id: Value(obligation.id),
+                principalTransactionId: Value(transaction.id),
+                type: Value(newCategoryType.name),
+                principal: Value(transaction.amount),
+                createdAt: Value(obligation.createdAt),
+              ),
+            );
+          }
+        } else if ((newCategoryType == CategoryType.debt ||
+                newCategoryType == CategoryType.loan) &&
+            oldCategory.type != CategoryType.debt.name &&
+            oldCategory.type != CategoryType.loan.name) {
+          await _database.debtDao.insertObligation(
+            DebtObligationsCompanion.insert(
+              id: const Uuid().v4(),
+              principalTransactionId: transaction.id,
+              type: newCategoryType.name,
+              principal: transaction.amount,
+              createdAt: transaction.transactionDate,
+            ),
+          );
         }
+
+        final newBalance = _applyBalanceEffect(
+          newWallet.balance,
+          newCategoryType,
+          transaction.amount,
+        );
 
         await _database.walletDao.updateWallet(
           WalletsCompanion(
@@ -334,17 +438,21 @@ class TransactionRepositoryImpl implements TransactionRepository {
           orElse: () => CategoryType.expense,
         );
 
-        int newBalance;
-        switch (categoryType) {
-          case CategoryType.expense:
-          case CategoryType.loan:
-            newBalance = wallet.balance + transaction.amount;
-            break;
-          case CategoryType.income:
-          case CategoryType.debt:
-            newBalance = wallet.balance - transaction.amount;
-            break;
+        final obligation = await _database.debtDao.getByPrincipalTransaction(
+          id,
+        );
+        if (obligation != null &&
+            await _database.debtDao.repaymentCount(obligation.id) > 0) {
+          throw StateError(
+            'Delete repayments before deleting this debt or loan transaction',
+          );
         }
+
+        final newBalance = _reverseBalanceEffect(
+          wallet.balance,
+          categoryType,
+          transaction.amount,
+        );
 
         await _database.walletDao.updateWallet(
           WalletsCompanion(
@@ -422,11 +530,9 @@ class TransactionRepositoryImpl implements TransactionRepository {
         final day = transaction.transactionDate.day;
         final categoryType = transaction.category.type;
 
-        if (categoryType == CategoryType.income ||
-            categoryType == CategoryType.debt) {
+        if (categoryType == CategoryType.income) {
           result[day]!['income'] = result[day]!['income']! + transaction.amount;
-        } else if (categoryType == CategoryType.expense ||
-            categoryType == CategoryType.loan) {
+        } else if (categoryType == CategoryType.expense) {
           result[day]!['expense'] =
               result[day]!['expense']! + transaction.amount;
         }
@@ -447,9 +553,9 @@ class TransactionRepositoryImpl implements TransactionRepository {
       final startDate = DateTime(year, month, 1);
       final endDate = DateTime(year, month + 1, 0, 23, 59, 59);
 
-      return watchTransactionsByDateRange(startDate, endDate).map((
+      return watchTransactionsByDateRange(startDate, endDate).asyncMap((
         transactions,
-      ) {
+      ) async {
         // Initialize result map for all days in month
         final result = <int, Map<String, int>>{};
         final daysInMonth = endDate.day;
@@ -463,12 +569,10 @@ class TransactionRepositoryImpl implements TransactionRepository {
           final day = transaction.transactionDate.day;
           final categoryType = transaction.category.type;
 
-          if (categoryType == CategoryType.income ||
-              categoryType == CategoryType.debt) {
+          if (categoryType == CategoryType.income) {
             result[day]!['income'] =
                 result[day]!['income']! + transaction.amount;
-          } else if (categoryType == CategoryType.expense ||
-              categoryType == CategoryType.loan) {
+          } else if (categoryType == CategoryType.expense) {
             result[day]!['expense'] =
                 result[day]!['expense']! + transaction.amount;
           }
@@ -492,16 +596,20 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
       final transactions = await getTransactionsByDateRange(startDate, endDate);
 
-      // Aggregate expenses by category name
+      // Roll child expenses into their parent so the overview never counts
+      // parent and child as separate slices.
       final result = <String, int>{};
+      final categoryData = await _database.categoryDao.getAllCategories();
+      final categoryById = {for (final item in categoryData) item.id: item};
 
       for (final transaction in transactions) {
         final categoryType = transaction.category.type;
 
-        // Only count expense and loan types
-        if (categoryType == CategoryType.expense ||
-            categoryType == CategoryType.loan) {
-          final categoryName = transaction.category.name;
+        if (categoryType == CategoryType.expense) {
+          final parentId = transaction.category.parentCategoryId;
+          final categoryName = parentId == null
+              ? transaction.category.name
+              : categoryById[parentId]?.name ?? transaction.category.name;
           result[categoryName] =
               (result[categoryName] ?? 0) + transaction.amount;
         }
@@ -519,19 +627,22 @@ class TransactionRepositoryImpl implements TransactionRepository {
       final startDate = DateTime(year, month, 1);
       final endDate = DateTime(year, month + 1, 0, 23, 59, 59);
 
-      return watchTransactionsByDateRange(startDate, endDate).map((
+      return watchTransactionsByDateRange(startDate, endDate).asyncMap((
         transactions,
-      ) {
+      ) async {
         // Aggregate expenses by category name
         final result = <String, int>{};
+        final categoryData = await _database.categoryDao.getAllCategories();
+        final categoryById = {for (final item in categoryData) item.id: item};
 
         for (final transaction in transactions) {
           final categoryType = transaction.category.type;
 
-          // Only count expense and loan types
-          if (categoryType == CategoryType.expense ||
-              categoryType == CategoryType.loan) {
-            final categoryName = transaction.category.name;
+          if (categoryType == CategoryType.expense) {
+            final parentId = transaction.category.parentCategoryId;
+            final categoryName = parentId == null
+                ? transaction.category.name
+                : categoryById[parentId]?.name ?? transaction.category.name;
             result[categoryName] =
                 (result[categoryName] ?? 0) + transaction.amount;
           }

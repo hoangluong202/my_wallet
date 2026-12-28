@@ -9,6 +9,7 @@ class WalletModel {
       name: data.name,
       balance: data.balance,
       iconCode: data.iconCode,
+      isArchived: data.isArchived,
       createdAt: data.createdAt,
       updatedAt: data.updatedAt,
     );
@@ -20,6 +21,7 @@ class WalletModel {
       name: Value(entity.name),
       balance: Value(entity.balance),
       iconCode: Value(entity.iconCode),
+      isArchived: Value(entity.isArchived),
       createdAt: Value(entity.createdAt),
       updatedAt: Value(entity.updatedAt),
     );
@@ -38,6 +40,7 @@ class WalletModel {
     required String name,
     required int balance,
     required int iconCode,
+    bool isArchived = false,
   }) {
     final now = DateTime.now();
     return WalletsCompanion.insert(
@@ -45,6 +48,7 @@ class WalletModel {
       name: name,
       balance: Value(balance),
       iconCode: iconCode,
+      isArchived: Value(isArchived),
       createdAt: now,
       updatedAt: now,
     );

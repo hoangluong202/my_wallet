@@ -1,7 +1,10 @@
+import 'package:drift/drift.dart';
 import '../../../../database/app_database.dart';
 import '../../domain/wallet.dart';
 import 'wallet_repository.dart';
 import '../models/wallet_model.dart';
+import 'package:uuid/uuid.dart';
+import '../../domain/balance_adjustment.dart';
 
 class WalletRepositoryImpl implements WalletRepository {
   final AppDatabase _database;
@@ -55,6 +58,24 @@ class WalletRepositoryImpl implements WalletRepository {
   }
 
   @override
+  Stream<List<BalanceAdjustment>> watchBalanceAdjustments(String walletId) =>
+      _database.balanceAdjustmentDao
+          .watchByWallet(walletId)
+          .map(
+            (items) => items
+                .map(
+                  (item) => BalanceAdjustment(
+                    id: item.id,
+                    walletId: item.walletId,
+                    deltaAmount: item.deltaAmount,
+                    note: item.note,
+                    createdAt: item.createdAt,
+                  ),
+                )
+                .toList(),
+          );
+
+  @override
   Future<String> createWallet(Wallet wallet) async {
     try {
       await _database.walletDao.insertWallet(WalletModel.toCompanion(wallet));
@@ -65,9 +86,29 @@ class WalletRepositoryImpl implements WalletRepository {
   }
 
   @override
-  Future<void> updateWallet(Wallet wallet) async {
+  Future<void> updateWallet(Wallet wallet, {String? adjustmentNote}) async {
     try {
-      await _database.walletDao.updateWallet(WalletModel.toCompanion(wallet));
+      await _database.transaction(() async {
+        final existing = await _database.walletDao.getWalletById(wallet.id);
+        if (existing == null) throw StateError('Wallet not found');
+        final delta = wallet.balance - existing.balance;
+        if (delta != 0) {
+          await _database.balanceAdjustmentDao.insertAdjustment(
+            BalanceAdjustmentsCompanion.insert(
+              id: const Uuid().v4(),
+              walletId: wallet.id,
+              deltaAmount: delta,
+              note: Value(
+                adjustmentNote?.trim().isNotEmpty == true
+                    ? adjustmentNote!.trim()
+                    : null,
+              ),
+              createdAt: DateTime.now(),
+            ),
+          );
+        }
+        await _database.walletDao.updateWallet(WalletModel.toCompanion(wallet));
+      });
     } catch (e) {
       throw Exception('Failed to update wallet: $e');
     }
@@ -76,11 +117,37 @@ class WalletRepositoryImpl implements WalletRepository {
   @override
   Future<void> deleteWallet(String id) async {
     try {
-      // Use soft delete for sync compatibility
+      final wallet = await _database.walletDao.getWalletById(id);
+      if (wallet == null) throw StateError('Wallet not found');
+      if (!wallet.isArchived) {
+        throw StateError('Archive the wallet before permanently deleting it');
+      }
+      if (await _database.walletDao.countTransactions(id) > 0) {
+        throw StateError('A wallet with transaction history cannot be deleted');
+      }
+      if (await _database.balanceAdjustmentDao.countForWallet(id) > 0) {
+        throw StateError(
+          'A wallet with balance adjustment history cannot be deleted',
+        );
+      }
       await _database.walletDao.deleteWallet(id);
     } catch (e) {
       throw Exception('Failed to delete wallet: $e');
     }
+  }
+
+  @override
+  Future<void> archiveWallet(String id) async {
+    final wallet = await _database.walletDao.getWalletById(id);
+    if (wallet == null) throw StateError('Wallet not found');
+    await _database.walletDao.setArchived(id, true);
+  }
+
+  @override
+  Future<void> unarchiveWallet(String id) async {
+    final wallet = await _database.walletDao.getWalletById(id);
+    if (wallet == null) throw StateError('Wallet not found');
+    await _database.walletDao.setArchived(id, false);
   }
 
   @override
@@ -90,6 +157,12 @@ class WalletRepositoryImpl implements WalletRepository {
     required int amount,
   }) async {
     try {
+      if (amount <= 0) {
+        throw ArgumentError.value(amount, 'amount', 'Must be greater than 0');
+      }
+      if (sourceWalletId == targetWalletId) {
+        throw ArgumentError('Source and target wallets must be different');
+      }
       await _database.transaction(() async {
         // Deduct amount from source wallet
         final sourceWalletData = await _database.walletDao.getWalletById(
@@ -97,6 +170,9 @@ class WalletRepositoryImpl implements WalletRepository {
         );
         if (sourceWalletData == null) {
           throw Exception('Source wallet not found');
+        }
+        if (sourceWalletData.isArchived) {
+          throw StateError('An archived wallet cannot be used for transfers');
         }
         final updatedSourceBalance = sourceWalletData.balance - amount;
 
@@ -113,6 +189,9 @@ class WalletRepositoryImpl implements WalletRepository {
         );
         if (targetWalletData == null) {
           throw Exception('Target wallet not found');
+        }
+        if (targetWalletData.isArchived) {
+          throw StateError('An archived wallet cannot be used for transfers');
         }
         final updatedTargetBalance = targetWalletData.balance + amount;
         await _database.walletDao.updateWallet(

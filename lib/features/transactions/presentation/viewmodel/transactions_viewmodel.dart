@@ -52,15 +52,11 @@ class TransactionsViewModel {
   ) {
     final start = DateTime(year, month);
     final end = DateTime(year, month + 1);
-    return watchAllTransactions().map(
-      (transactions) => transactions
-          .where(
-            (transaction) =>
-                transaction.category.name == categoryName &&
-                !transaction.transactionDate.isBefore(start) &&
-                transaction.transactionDate.isBefore(end),
-          )
-          .toList(),
-    );
+    return _transactionRepository
+        .watchTransactionsByCategoryTree(categoryName, start, end)
+        .map(
+          (transactions) =>
+              transactions.map(TransactionViewData.fromDomain).toList(),
+        );
   }
 }

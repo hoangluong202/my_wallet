@@ -3,6 +3,7 @@ class Wallet {
   final String name;
   final int balance;
   final int iconCode;
+  final bool isArchived;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -11,6 +12,7 @@ class Wallet {
     required this.name,
     required this.balance,
     required this.iconCode,
+    this.isArchived = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -20,6 +22,7 @@ class Wallet {
     String? name,
     int? balance,
     int? iconCode,
+    bool? isArchived,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -28,6 +31,7 @@ class Wallet {
       name: name ?? this.name,
       balance: balance ?? this.balance,
       iconCode: iconCode ?? this.iconCode,
+      isArchived: isArchived ?? this.isArchived,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

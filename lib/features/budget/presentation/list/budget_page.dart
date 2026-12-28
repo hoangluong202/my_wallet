@@ -46,24 +46,6 @@ class _BudgetPageState extends State<BudgetPage> {
     }
   }
 
-  /// Budgets whose date range overlaps with [_selectedMonth].
-  List<BudgetViewData> _filterByMonth(List<BudgetViewData> all) {
-    final firstDay = DateTime(_selectedMonth.year, _selectedMonth.month, 1);
-    final lastDay = DateTime(
-      _selectedMonth.year,
-      _selectedMonth.month + 1,
-      0,
-      23,
-      59,
-      59,
-    );
-    return all
-        .where(
-          (b) => b.startDate.isBefore(lastDay) && b.endDate.isAfter(firstDay),
-        )
-        .toList();
-  }
-
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -87,7 +69,7 @@ class _BudgetPageState extends State<BudgetPage> {
           // List + monthly summary
           Expanded(
             child: StreamBuilder<List<BudgetViewData>>(
-              stream: _viewModel.watchAllBudgets(),
+              stream: _viewModel.watchAllBudgets(_selectedMonth),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -97,8 +79,7 @@ class _BudgetPageState extends State<BudgetPage> {
                   return BudgetErrorView(error: snapshot.error);
                 }
 
-                final all = snapshot.data ?? [];
-                final budgets = _filterByMonth(all);
+                final budgets = snapshot.data ?? [];
 
                 return ListView(
                   padding: EdgeInsets.zero,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/repositories/wallet_repository.dart';
 import '../../domain/wallet.dart';
 import '../model/wallet_view_data.dart';
+import '../../domain/balance_adjustment.dart';
 
 class WalletsViewModel extends ChangeNotifier {
   WalletsViewModel(this._repository);
@@ -12,9 +13,11 @@ class WalletsViewModel extends ChangeNotifier {
   String? _error;
   String? get error => _error;
 
-  Stream<List<WalletViewData>> get walletsStream => _repository.watchAllWallets().map(
-    (wallets) => wallets.map((wallet) => WalletViewData.fromDomain(wallet)).toList(),
-  );
+  Stream<List<WalletViewData>> get walletsStream =>
+      _repository.watchAllWallets().map(
+        (wallets) =>
+            wallets.map((wallet) => WalletViewData.fromDomain(wallet)).toList(),
+      );
 
   Future<List<WalletViewData>> get loadWallets async {
     final wallets = await _repository.getAllWallets();
@@ -22,10 +25,15 @@ class WalletsViewModel extends ChangeNotifier {
   }
 
   Stream<WalletViewData?> watchWallet(String walletId) {
-    return _repository.watchWalletById(walletId).map(
-      (wallet) => wallet != null ? WalletViewData.fromDomain(wallet) : null,
-    );
+    return _repository
+        .watchWalletById(walletId)
+        .map(
+          (wallet) => wallet != null ? WalletViewData.fromDomain(wallet) : null,
+        );
   }
+
+  Stream<List<BalanceAdjustment>> watchBalanceAdjustments(String walletId) =>
+      _repository.watchBalanceAdjustments(walletId);
 
   Stream<int> get totalBalanceStream => walletsStream.map(
     (wallets) => wallets.fold(0, (sum, wallet) => sum + wallet.balance),
@@ -72,5 +80,13 @@ class WalletsViewModel extends ChangeNotifier {
       _handleError(e);
       rethrow;
     }
+  }
+
+  Future<void> archiveWallet(String walletId) async {
+    await _repository.archiveWallet(walletId);
+  }
+
+  Future<void> unarchiveWallet(String walletId) async {
+    await _repository.unarchiveWallet(walletId);
   }
 }

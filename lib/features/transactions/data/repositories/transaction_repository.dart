@@ -4,6 +4,11 @@ import '../../presentation/form/transaction_payload.dart';
 abstract class TransactionRepository {
   Future<List<Transaction>> getAllTransactions();
   Stream<List<Transaction>> watchAllTransactions();
+  Stream<List<Transaction>> watchTransactionsByCategoryTree(
+    String categoryName,
+    DateTime startDate,
+    DateTime endDate,
+  );
   Future<Transaction?> getTransactionById(String id);
   Stream<Transaction?> watchTransactionById(String id);
   Future<List<Transaction>> getTransactionsByDateRange(

@@ -33,7 +33,9 @@ class TransferMoneyViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _availableWallets = await _walletRepo.getAllWallets();
+      _availableWallets = (await _walletRepo.getAllWallets())
+          .where((wallet) => !wallet.isArchived)
+          .toList();
       _availableWallets.removeWhere((wallet) => wallet.id == sourceWalletId);
 
       if (_availableWallets.isNotEmpty) {

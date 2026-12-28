@@ -1,69 +1,26 @@
-# 💰 FinTrack: Your Personal Money Manager
+# My Wallet
 
-FinTrack is a simple, easy-to-use mobile app built with Flutter. It helps you keep track of all your money coming in and going out. Use it to fully control your finances and see exactly where your money goes.
+My Wallet là ứng dụng Flutter/Dart ghi chép tài chính cá nhân. Ứng dụng hiện có các khu vực ví, giao dịch, danh mục, ngân sách và dashboard. Dữ liệu nghiệp vụ được lưu cục bộ bằng Drift/SQLite.
 
-## ✨ Features
+## Trạng thái sản phẩm
 
-FinTrack helps you track all your money with clear, simple tools.
+- Giai đoạn hiện tại hướng tới sử dụng cá nhân, ưu tiên Android và hoạt động offline.
+- Chưa yêu cầu cloud sync, backup/restore, export, savings goals hoặc hỗ trợ nhiều người dùng.
+- App hiện vào thẳng luồng nghiệp vụ mà không cần sign-in; mã auth cũ vẫn còn trong feature `auth` nhưng không được đăng ký vào startup/DI hiện tại.
+- Firestore có trong dependencies/DI, nhưng chưa xác nhận có đồng bộ dữ liệu nghiệp vụ. Không dựa vào README này để kết luận rằng cloud sync đang hoạt động.
 
-* **🏦 Manage Different Accounts (Wallets):** Keep track of money in different places like your bank, cash, savings, or credit cards. You can see the balance for each one.
+## Tài liệu dự án
 
-* **➕ Log Everything:** Record four types of records:
+- [Project context](docs/PROJECT_CONTEXT.md): mục tiêu, người dùng, phạm vi và giới hạn.
+- [Business rules](docs/BUSINESS_RULES.md): quy tắc nghiệp vụ đã xác nhận và đối chiếu AS-IS.
+- [Gap analysis](docs/GAP_ANALYSIS.md): sai khác, rủi ro dữ liệu và các điểm cần kiểm chứng.
+- [Implementation plan](docs/IMPLEMENTATION_PLAN.md): thứ tự đề xuất, đầu ra, tiêu chí hoàn tất và các quyết định thiết kế cần chốt trước code.
 
-  * **Income** (money you receive)
+## Cấu trúc mã
 
-  * **Expense** (money you spend)
+- `lib/core/`: DI, router, theme, tiện ích và widgets dùng chung.
+- `lib/database/`: Drift database, tables và DAOs.
+- `lib/features/`: feature theo các lớp presentation, domain và data.
+- `test/`: unit/widget tests hiện có.
 
-  * **Debt** (money you owe to others)
-
-  * **Loan** (money others owe to you)
-    Each record includes the amount, date, which wallet it came from, and a category.
-
-* **🏷️ Simple Categories:** Use easy-to-change categories for all your records (Income, Expense, Debt, Loan) to organize your money clearly.
-
-* **📊 Clear Money Reports:** See simple reports to understand your finances:
-
-  * **Monthly Report:** See your total Income versus total Expense each month.
-
-  * **Spending Map:** Charts show you exactly where you spend your money (Expense by Category).
-
-* **📅 History:** Easily look back at all your individual transactions and records. You can choose to view them organized by **day, week, month, or year.**
-
-* **💾 Local-First & Cloud Sync:** Your records are always saved fast and safely on your phone first. Then, they are synced securely to the cloud (Firebase Firestore). This means you can use the app offline, and your data will still stay up-to-date across all your phones and tablets.
-
-## 📂 Project Structure (Layered Architecture)
-
-FinTrack uses a scalable layered architecture to ensure clean separation of concerns. All code is organized within the `lib/` directory following this structure:
-### Core Structure
-
-    lib/
-    ├── main.dart
-    │
-    ├── core/                     // App-wide utilities, constants, configurations
-    │   ├── constants/            // Colors, text styles, keys
-    │   ├── utils/                // Formatters, extensions
-    │   ├── theme/                // App theme and styling
-    │   ├── router/               // Navigation and routing
-    │   └── error/                // Exceptions and failure classes
-    │
-    └── features/                 // All application features
-
-### Feature Structure
-
-    lib/
-    └── features/
-        └── [feature_name]/        // e.g., wallets, transactions
-            │
-            ├── presentation/      // UI Layer
-            │   ├── pages/         // Screens
-            │   ├── widgets/       // Reusable widgets
-            │   └── view_models/   // State management
-            │
-            ├── domain/            // Business logic
-            │   ├── entities/      // Core models
-            │   └── use_cases/     // Application use cases
-            │
-            └── data/              // Data access layer
-                ├── models/        // DTOs, drift tables, DAOs
-                ├── repositories/  // Repository interfaces & implementations
-                └── services/      // Firebase, APIs, local DB sources
+Chi tiết kiến trúc và coding conventions nằm trong `AGENTS.md`.

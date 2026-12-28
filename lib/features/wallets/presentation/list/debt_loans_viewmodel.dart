@@ -1,0 +1,31 @@
+import 'package:flutter/material.dart';
+import '../../data/repositories/debt_repository.dart';
+import '../../domain/debt_obligation.dart';
+import '../../domain/debt_repayment.dart';
+
+class DebtLoansViewModel extends ChangeNotifier {
+  DebtLoansViewModel(this._repository);
+  final DebtRepository _repository;
+
+  Stream<List<DebtObligation>> get obligations =>
+      _repository.watchObligations();
+  Stream<List<DebtRepayment>> repayments(String id) =>
+      _repository.watchRepayments(id);
+
+  Future<void> addRepayment({
+    required DebtObligation obligation,
+    required int amount,
+    String? note,
+  }) => _repository.addRepayment(
+    obligationId: obligation.id,
+    walletId: obligation.walletId,
+    amount: amount,
+    date: DateTime.now(),
+    note: note,
+  );
+
+  Future<void> updateRepayment(DebtRepayment repayment) =>
+      _repository.updateRepayment(repayment);
+
+  Future<void> deleteRepayment(String id) => _repository.deleteRepayment(id);
+}
