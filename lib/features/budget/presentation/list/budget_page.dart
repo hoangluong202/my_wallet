@@ -49,6 +49,7 @@ class _BudgetPageState extends State<BudgetPage> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final monthBudgets = _viewModel.watchAllBudgets(_selectedMonth);
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
@@ -69,7 +70,7 @@ class _BudgetPageState extends State<BudgetPage> {
           // List + monthly summary
           Expanded(
             child: StreamBuilder<List<BudgetViewData>>(
-              stream: _viewModel.watchAllBudgets(_selectedMonth),
+              stream: monthBudgets,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());

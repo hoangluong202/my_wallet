@@ -18,23 +18,39 @@ class MainScaffold extends StatefulWidget {
 class _MainScaffoldState extends State<MainScaffold> {
   int _selectedIndex = 0;
   int _transactionsPageVersion = 0;
-  late final List<Widget> _pages;
+  late final List<Widget?> _pages;
 
   @override
   void initState() {
     super.initState();
     _pages = [
       const HomePage(),
-      TransactionsPage(key: ValueKey('transactions_$_transactionsPageVersion')),
-      const BudgetPage(),
-      const UserPage(),
+      null,
+      null,
+      null,
     ];
   }
 
   void _onTabSelected(int index) {
     setState(() {
+      _pages[index] ??= _createPage(index);
       _selectedIndex = index;
     });
+  }
+
+  Widget _createPage(int index) {
+    switch (index) {
+      case 1:
+        return TransactionsPage(
+          key: ValueKey('transactions_$_transactionsPageVersion'),
+        );
+      case 2:
+        return const BudgetPage();
+      case 3:
+        return const UserPage();
+      default:
+        return const HomePage();
+    }
   }
 
   void _onFabPressed() async {
@@ -47,9 +63,7 @@ class _MainScaffoldState extends State<MainScaffold> {
       if (mounted) {
         setState(() {
           _transactionsPageVersion++;
-          _pages[1] = TransactionsPage(
-            key: ValueKey('transactions_$_transactionsPageVersion'),
-          );
+          _pages[1] = _createPage(1);
           _selectedIndex = 1;
         });
       }
@@ -61,7 +75,13 @@ class _MainScaffoldState extends State<MainScaffold> {
     return Scaffold(
       resizeToAvoidBottomInset: false,
       body: SafeArea(
-        child: IndexedStack(index: _selectedIndex, children: _pages),
+        child: IndexedStack(
+          index: _selectedIndex,
+          children: [
+            for (var index = 0; index < _pages.length; index++)
+              _pages[index] ?? const SizedBox.shrink(),
+          ],
+        ),
       ),
       floatingActionButton: CustomFab(onPressed: _onFabPressed),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,

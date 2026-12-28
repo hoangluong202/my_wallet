@@ -51,6 +51,12 @@ class BudgetRepositoryImpl implements BudgetRepository {
     final categoryMap = await _getCategoryMap();
     final result = <Budget>[];
     for (final item in data) {
+      // A budget belongs only to the month containing both its start and end
+      // dates. Do not carry it into later months through its revisions.
+      if (_monthStart(item.startDate) != target ||
+          _monthStart(item.endDate) != target) {
+        continue;
+      }
       final revisions = await _database.budgetRevisionDao.getForBudget(item.id);
       final effective =
           revisions
