@@ -465,6 +465,10 @@ class TransactionRepositoryImpl implements TransactionRepository {
           ),
         );
 
+        // Older connections may not enforce SQLite's ON DELETE CASCADE.
+        if (obligation != null) {
+          await _database.debtDao.deleteObligation(obligation.id);
+        }
         await _database.transactionDao.deleteTransaction(id);
       });
     } catch (e) {

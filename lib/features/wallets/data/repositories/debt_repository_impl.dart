@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../database/app_database.dart';
+import '../../../../database/daos/debt_dao.dart';
 import '../../../categories/domain/category.dart';
 import '../../domain/debt_obligation.dart';
 import '../../domain/debt_repayment.dart';
@@ -10,21 +11,24 @@ class DebtRepositoryImpl implements DebtRepository {
   DebtRepositoryImpl(this._database);
   final AppDatabase _database;
 
-  Future<DebtObligation> _toDomain(DebtObligationData item) async {
-    final transaction = await _database.transactionDao.getTransactionById(
-      item.principalTransactionId,
-    );
-    if (transaction == null) {
-      throw StateError('Principal transaction not found');
+  DebtObligation _toDomain(DebtSummary summary) {
+    final item = summary.obligation;
+    MissingDebtLink? missingLink;
+    if (!summary.hasTransaction) {
+      missingLink = MissingDebtLink.transaction;
+    } else if (summary.walletId == null) {
+      missingLink = MissingDebtLink.wallet;
+    } else if (!summary.hasCategory) {
+      missingLink = MissingDebtLink.category;
     }
-    final repayments = await _database.debtDao.getRepayments(item.id);
     return DebtObligation(
       id: item.id,
       principalTransactionId: item.principalTransactionId,
       type: CategoryType.values.byName(item.type),
       principal: item.principal,
-      repaid: repayments.fold(0, (sum, repayment) => sum + repayment.amount),
-      walletId: transaction.transaction.walletId,
+      repaid: summary.repaid,
+      walletId: summary.walletId,
+      missingLink: missingLink,
       createdAt: item.createdAt,
     );
   }
@@ -41,14 +45,10 @@ class DebtRepositoryImpl implements DebtRepository {
   );
 
   @override
-  Stream<List<DebtObligation>> watchObligations() =>
-      _database.debtDao.watchAllObligations().asyncMap((items) async {
-        final result = <DebtObligation>[];
-        for (final item in items) {
-          result.add(await _toDomain(item));
-        }
-        return result;
-      });
+  Stream<List<DebtObligation>> watchObligations() => _database.debtDao
+      .summaries()
+      .watch()
+      .map((rows) => rows.map(_toDomain).toList());
 
   @override
   Stream<List<DebtRepayment>> watchRepayments(String obligationId) => _database
@@ -56,18 +56,20 @@ class DebtRepositoryImpl implements DebtRepository {
       .watchRepayments(obligationId)
       .map((items) => items.map(_mapRepayment).toList());
 
-  Future<int> _remaining(String obligationId, {String? excludingId}) async {
-    final obligation = await _database.debtDao.getObligation(obligationId);
-    if (obligation == null) throw StateError('Debt or loan not found');
-    final repayments = await _database.debtDao.getRepayments(obligationId);
-    final repaid = repayments
-        .where((item) => item.id != excludingId)
-        .fold(0, (sum, item) => sum + item.amount);
-    return obligation.principal - repaid;
+  Future<DebtObligation> _requireLinkedObligation(String id) async {
+    final summary = await _database.debtDao
+        .summaries(obligationId: id)
+        .getSingleOrNull();
+    if (summary == null) throw StateError('Debt or loan not found');
+    final obligation = _toDomain(summary);
+    if (obligation.missingLink != null) {
+      throw StateError('This incomplete debt or loan is read-only');
+    }
+    return obligation;
   }
 
-  int _walletEffect(String type, int amount) =>
-      type == 'debt' ? -amount : amount;
+  int _walletEffect(CategoryType type, int amount) =>
+      type == CategoryType.debt ? -amount : amount;
 
   @override
   Future<String> addRepayment({
@@ -80,11 +82,10 @@ class DebtRepositoryImpl implements DebtRepository {
     if (amount <= 0) throw ArgumentError.value(amount, 'amount');
     final id = const Uuid().v4();
     await _database.transaction(() async {
-      final remaining = await _remaining(obligationId);
-      if (amount > remaining) {
+      final obligation = await _requireLinkedObligation(obligationId);
+      if (amount > obligation.remaining) {
         throw StateError('Repayment exceeds remaining amount');
       }
-      final obligation = (await _database.debtDao.getObligation(obligationId))!;
       final wallet = await _database.walletDao.getWalletById(walletId);
       if (wallet == null || wallet.isArchived) {
         throw StateError('Active wallet not found');
@@ -114,15 +115,12 @@ class DebtRepositoryImpl implements DebtRepository {
     await _database.transaction(() async {
       final old = await _database.debtDao.getRepayment(repayment.id);
       if (old == null) throw StateError('Repayment not found');
-      final obligation = await _database.debtDao.getObligation(
-        old.obligationId,
-      );
-      if (obligation == null || repayment.obligationId != old.obligationId) {
+      final obligation = await _requireLinkedObligation(old.obligationId);
+      if (repayment.obligationId != old.obligationId) {
         throw StateError('Repayment obligation cannot be changed');
       }
       if (repayment.amount <= 0 ||
-          repayment.amount >
-              await _remaining(old.obligationId, excludingId: old.id)) {
+          repayment.amount > obligation.remaining + old.amount) {
         throw StateError('Repayment exceeds remaining amount');
       }
       final oldWallet = await _database.walletDao.getWalletById(old.walletId);
@@ -164,13 +162,11 @@ class DebtRepositoryImpl implements DebtRepository {
     await _database.transaction(() async {
       final repayment = await _database.debtDao.getRepayment(repaymentId);
       if (repayment == null) throw StateError('Repayment not found');
-      final obligation = await _database.debtDao.getObligation(
-        repayment.obligationId,
-      );
+      final obligation = await _requireLinkedObligation(repayment.obligationId);
       final wallet = await _database.walletDao.getWalletById(
         repayment.walletId,
       );
-      if (obligation == null || wallet == null) {
+      if (wallet == null) {
         throw StateError('Related record not found');
       }
       await _database.walletDao.updateBalance(

@@ -117,7 +117,7 @@
 - **Edge cases:** Cho phép trả hoặc thu hồi một phần nhiều lần; sửa/xóa repayment phải tính lại số còn lại.
 - **Acceptance criteria:** Vay 500.000đ rồi trả 200.000đ cho kết quả còn nợ 300.000đ; khoản đó không nằm trong tổng chi phí.
 - **Trạng thái:** Confirmed. Giai đoạn hiện tại chỉ yêu cầu số tiền gốc và các lần trả/thu hồi; không yêu cầu đối tác hoặc hạn trả.
-- **AS-IS/GAP:** Source có category `debt`/`loan` và cập nhật số dư ví, nhưng chưa lưu khoản vay riêng hoặc repayment liên quan.
+- **AS-IS/GAP:** Giao dịch vay và cho vay mới có hồ sơ gốc cùng lịch sử hoàn trả. Khi thiếu giao dịch gốc, ví hoặc danh mục, màn hình chỉ cho xem hồ sơ đó và nêu liên kết bị thiếu. Các khoản đủ liên kết vẫn hoạt động. Ứng dụng không tự ghép giao dịch cũ hoặc điều chỉnh số dư để sửa liên kết.
 
 ### BR-TRANSFER-001 — Transfer giữa các ví không tạo transaction
 

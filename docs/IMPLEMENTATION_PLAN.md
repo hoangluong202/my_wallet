@@ -191,3 +191,9 @@ Ghi nhận khi có giao dịch thật. Chỉ cần mô tả thao tác và điể
 | Chọn ví khác, nhập ngày cũ hoặc thêm ghi chú | Bàn phím hay số lần cuộn có gây chậm không? | Chưa có |
 
 **Điều kiện kết thúc pha 7** — Đối chiếu phản hồi với rủi ro ghi nhầm, quyết định riêng cho ví và danh mục rồi cập nhật BR-TRANSACTION-001 nếu thay đổi. Chưa áp dụng quy tắc chọn mục đầu tiên hoặc gần dùng nhất.
+
+## 13. Phản hồi từ thiết bị — Debts and loans
+
+- Đã tái hiện `Bad state: Principal transaction not found` trên SQLite v14 khi một hồ sơ thiếu giao dịch gốc. Truy vấn cũ cũng có thể trả về cùng lỗi khi thiếu ví hoặc danh mục. Chưa xác định nguyên nhân cụ thể trên thiết bị.
+- Ứng dụng hiển thị riêng lý do thiếu liên kết và giữ lịch sử hoàn trả ở chế độ chỉ đọc. Không tạo lại giao dịch gốc, xóa hồ sơ cũ hoặc tính lại số dư. Khi xóa giao dịch gốc chưa có lần hoàn trả, ứng dụng xóa hồ sơ liên quan trong cùng giao dịch SQLite kể cả khi cơ chế xóa tự động bị tắt.
+- [Kiểm thử hồi quy](../test/debt_integrity_test.dart) gồm nâng cấp v13 lên v14, kiểm tra số dư và lịch sử, thay đổi số còn lại khi trả nợ, xóa giao dịch gốc và hiển thị đồng thời khoản có lỗi cùng khoản hợp lệ. Không đổi schema.

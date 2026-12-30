@@ -5,6 +5,14 @@ import '../tables/debt_repayments_table.dart';
 
 part 'debt_dao.g.dart';
 
+typedef DebtSummary = ({
+  DebtObligationData obligation,
+  bool hasTransaction,
+  String? walletId,
+  bool hasCategory,
+  int repaid,
+});
+
 @DriftAccessor(tables: [DebtObligations, DebtRepayments])
 class DebtDao extends DatabaseAccessor<AppDatabase> with _$DebtDaoMixin {
   DebtDao(super.db);
@@ -26,9 +34,53 @@ class DebtDao extends DatabaseAccessor<AppDatabase> with _$DebtDaoMixin {
     debtObligations,
   )..orderBy([(item) => OrderingTerm.desc(item.createdAt)])).get();
 
-  Stream<List<DebtObligationData>> watchAllObligations() => (select(
-    debtObligations,
-  )..orderBy([(item) => OrderingTerm.desc(item.createdAt)])).watch();
+  // Preserve incomplete records and observe changes to all linked rows,
+  // including repayments that do not update the obligation itself.
+  Selectable<DebtSummary> summaries({String? obligationId}) {
+    final categories = attachedDatabase.categories;
+    final total = debtRepayments.amount.sum();
+    final query =
+        select(debtObligations).join([
+            leftOuterJoin(
+              transactions,
+              transactions.id.equalsExp(debtObligations.principalTransactionId),
+              useColumns: false,
+            ),
+            leftOuterJoin(
+              wallets,
+              wallets.id.equalsExp(transactions.walletId),
+              useColumns: false,
+            ),
+            leftOuterJoin(
+              categories,
+              categories.id.equalsExp(transactions.categoryId),
+              useColumns: false,
+            ),
+            leftOuterJoin(
+              debtRepayments,
+              debtRepayments.obligationId.equalsExp(debtObligations.id),
+              useColumns: false,
+            ),
+          ])
+          ..addColumns([transactions.id, wallets.id, categories.id, total])
+          ..groupBy([debtObligations.id])
+          ..orderBy([
+            OrderingTerm.desc(debtObligations.createdAt),
+            OrderingTerm.asc(debtObligations.id),
+          ]);
+    if (obligationId != null) {
+      query.where(debtObligations.id.equals(obligationId));
+    }
+    return query.map(
+      (row) => (
+        obligation: row.readTable(debtObligations),
+        hasTransaction: row.read(transactions.id) != null,
+        walletId: row.read(wallets.id),
+        hasCategory: row.read(categories.id) != null,
+        repaid: row.read(total) ?? 0,
+      ),
+    );
+  }
 
   Future<int> updateObligation(DebtObligationsCompanion value) => (update(
     debtObligations,

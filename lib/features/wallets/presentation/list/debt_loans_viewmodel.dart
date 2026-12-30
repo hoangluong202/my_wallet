@@ -16,13 +16,19 @@ class DebtLoansViewModel extends ChangeNotifier {
     required DebtObligation obligation,
     required int amount,
     String? note,
-  }) => _repository.addRepayment(
-    obligationId: obligation.id,
-    walletId: obligation.walletId,
-    amount: amount,
-    date: DateTime.now(),
-    note: note,
-  );
+  }) async {
+    final walletId = obligation.walletId;
+    if (walletId == null || obligation.missingLink != null) {
+      throw StateError('This incomplete debt or loan is read-only');
+    }
+    await _repository.addRepayment(
+      obligationId: obligation.id,
+      walletId: walletId,
+      amount: amount,
+      date: DateTime.now(),
+      note: note,
+    );
+  }
 
   Future<void> updateRepayment(DebtRepayment repayment) =>
       _repository.updateRepayment(repayment);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/date_formatter.dart';
 import '../../domain/debt_obligation.dart';
 import '../../domain/debt_repayment.dart';
 import 'debt_loans_viewmodel.dart';
@@ -33,8 +34,11 @@ class _DebtLoansPageState extends State<DebtLoansPage> {
         return ListView.builder(
           padding: const EdgeInsets.all(16),
           itemCount: items.length,
-          itemBuilder: (context, index) =>
-              _ObligationCard(obligation: items[index], viewModel: _viewModel),
+          itemBuilder: (context, index) => _ObligationCard(
+            key: ValueKey(items[index].id),
+            obligation: items[index],
+            viewModel: _viewModel,
+          ),
         );
       },
     ),
@@ -42,13 +46,23 @@ class _DebtLoansPageState extends State<DebtLoansPage> {
 }
 
 class _ObligationCard extends StatelessWidget {
-  const _ObligationCard({required this.obligation, required this.viewModel});
+  const _ObligationCard({
+    super.key,
+    required this.obligation,
+    required this.viewModel,
+  });
   final DebtObligation obligation;
   final DebtLoansViewModel viewModel;
 
   @override
   Widget build(BuildContext context) {
     final borrowed = obligation.type.name == 'debt';
+    final message = switch (obligation.missingLink) {
+      MissingDebtLink.transaction => 'Original transaction missing',
+      MissingDebtLink.wallet => 'Original wallet missing',
+      MissingDebtLink.category => 'Original category missing',
+      null => null,
+    };
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -60,13 +74,20 @@ class _ObligationCard extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 6),
-            Text(
-              'Remaining: ${CurrencyFormatter.formatVND(obligation.remaining)}',
-            ),
+            if (message != null) ...[
+              Text(
+                '$message. This record is read-only.',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              Text(DateFormatter.formatDate(obligation.createdAt)),
+            ] else
+              Text(
+                'Remaining: ${CurrencyFormatter.formatVND(obligation.remaining)}',
+              ),
             Text(
               'Principal: ${CurrencyFormatter.formatVND(obligation.principal)}',
             ),
-            if (obligation.remaining > 0)
+            if (message == null && obligation.remaining > 0)
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
@@ -76,17 +97,21 @@ class _ObligationCard extends StatelessWidget {
                   ),
                 ),
               ),
-            StreamBuilder<List<DebtRepayment>>(
-              stream: viewModel.repayments(obligation.id),
-              builder: (context, snapshot) => Column(
-                children: (snapshot.data ?? [])
-                    .map(
-                      (item) =>
-                          _RepaymentRow(repayment: item, viewModel: viewModel),
-                    )
-                    .toList(),
+            if (obligation.repaid > 0)
+              StreamBuilder<List<DebtRepayment>>(
+                stream: viewModel.repayments(obligation.id),
+                builder: (context, snapshot) => Column(
+                  children: (snapshot.data ?? [])
+                      .map(
+                        (item) => _RepaymentRow(
+                          repayment: item,
+                          viewModel: viewModel,
+                          readOnly: message != null,
+                        ),
+                      )
+                      .toList(),
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -154,7 +179,12 @@ class _ObligationCard extends StatelessWidget {
 }
 
 class _RepaymentRow extends StatelessWidget {
-  const _RepaymentRow({required this.repayment, required this.viewModel});
+  const _RepaymentRow({
+    required this.repayment,
+    required this.viewModel,
+    required this.readOnly,
+  });
+  final bool readOnly;
   final DebtRepayment repayment;
   final DebtLoansViewModel viewModel;
 
@@ -166,21 +196,23 @@ class _RepaymentRow extends StatelessWidget {
     subtitle: Text(
       '${repayment.repaymentDate.year}-${repayment.repaymentDate.month.toString().padLeft(2, '0')}-${repayment.repaymentDate.day.toString().padLeft(2, '0')}',
     ),
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          tooltip: 'Edit repayment',
-          icon: const Icon(Icons.edit_outlined),
-          onPressed: () => _edit(context),
-        ),
-        IconButton(
-          tooltip: 'Delete repayment',
-          icon: const Icon(Icons.delete_outline),
-          onPressed: () => viewModel.deleteRepayment(repayment.id),
-        ),
-      ],
-    ),
+    trailing: readOnly
+        ? null
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Edit repayment',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _edit(context),
+              ),
+              IconButton(
+                tooltip: 'Delete repayment',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => viewModel.deleteRepayment(repayment.id),
+              ),
+            ],
+          ),
   );
 
   Future<void> _edit(BuildContext context) async {
