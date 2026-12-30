@@ -62,7 +62,7 @@
 - **Edge cases:** Chỉ được xóa vĩnh viễn khi ví đã lưu trữ và không còn transaction liên quan.
 - **Acceptance criteria:** Ví lưu trữ không xuất hiện trong lựa chọn ví mới; lịch sử và báo cáo cũ vẫn truy cập được.
 - **Trạng thái:** Confirmed.
-- **AS-IS/GAP:** Source hiện xóa cứng ví. Transaction có foreign key tới wallet; schema không khai báo cascade.
+- **AS-IS/GAP:** Chỉ cho xóa vĩnh viễn ví đã lưu trữ khi ví không có giao dịch, điều chỉnh số dư hay lịch sử trả nợ và thu hồi.
 
 ### BR-WALLET-005 — Điều chỉnh số dư có lưu lịch sử
 
@@ -95,7 +95,7 @@
 - **Edge cases:** Nếu xóa một lần trả nợ 200.000đ trên khoản nợ 500.000đ, số còn nợ trở lại 500.000đ.
 - **Acceptance criteria:** Sửa khoản trả từ 200.000đ thành 150.000đ làm số còn nợ tăng 50.000đ; xóa khoản trả khôi phục số nợ tương ứng.
 - **Trạng thái:** Confirmed.
-- **AS-IS/GAP:** Source cập nhật số dư ví khi sửa/xóa, nhưng chưa có hồ sơ nợ/cho vay hoặc liên kết repayment để tính số còn lại.
+- **AS-IS/GAP:** Mỗi lần thanh toán lưu ví thực hiện. Khi sửa giao dịch gốc sang ví khác, các lần trả hoặc thu trước đó vẫn thuộc ví ban đầu.
 
 ### BR-INCOME-001 — Thu nhập và chi phí phân biệt với vay/cho vay
 
@@ -106,7 +106,7 @@
 - **Edge cases:** Hoàn trả nợ hoặc thu hồi tiền đã cho vay không phải thu nhập/chi phí.
 - **Acceptance criteria:** Tổng thu nhập chỉ gồm thu nhập thực; tổng chi phí chỉ gồm chi phí thực; các khoản vay/cho vay/hoàn trả không làm sai hai tổng đó.
 - **Trạng thái:** Confirmed.
-- **AS-IS/GAP:** Source hiện tính `debt` như income và `loan` như expense trong dashboard.
+- **AS-IS/GAP:** Biểu đồ tháng và tổng thu chi ở Transactions chỉ tính giao dịch thu nhập và chi phí. Số dư thực tế của ví vẫn phản ánh tiền vay, cho vay và hoàn trả.
 
 ### BR-DEBT-001 — Theo dõi từng khoản vay/cho vay và các lần hoàn trả
 
@@ -117,7 +117,8 @@
 - **Edge cases:** Cho phép trả hoặc thu hồi một phần nhiều lần; sửa/xóa repayment phải tính lại số còn lại.
 - **Acceptance criteria:** Vay 500.000đ rồi trả 200.000đ cho kết quả còn nợ 300.000đ; khoản đó không nằm trong tổng chi phí.
 - **Trạng thái:** Confirmed. Giai đoạn hiện tại chỉ yêu cầu số tiền gốc và các lần trả/thu hồi; không yêu cầu đối tác hoặc hạn trả.
-- **AS-IS/GAP:** Giao dịch vay và cho vay mới có hồ sơ gốc cùng lịch sử hoàn trả. Khi mở Debts and loans, ứng dụng xóa hồ sơ thiếu giao dịch gốc nếu chưa có lần hoàn trả nào. Nếu có lịch sử hoàn trả, người dùng có thể xác nhận xóa cả hồ sơ và lịch sử. Việc dọn hồ sơ không thay đổi số dư ví. Hồ sơ còn giao dịch gốc nhưng thiếu ví hoặc danh mục vẫn chỉ cho xem.
+- Khi xác nhận xóa một khoản trong **Debts and loans**, ứng dụng xóa giao dịch gốc, hồ sơ và tất cả lần thanh toán của khoản đó, đồng thời đảo các biến động số dư trên từng ví. Nếu có lỗi, toàn bộ thay đổi được hoàn tác. Xóa một lần thanh toán riêng lẻ giữ lại giao dịch gốc.
+- **AS-IS/GAP:** Giao dịch vay và cho vay mới có hồ sơ gốc cùng lịch sử hoàn trả. Khi mở Debts and loans, ứng dụng xóa hồ sơ thiếu giao dịch gốc nếu chưa có lần hoàn trả nào. Nếu có lịch sử hoàn trả, người dùng có thể xác nhận xóa cả hồ sơ và lịch sử. Việc dọn hồ sơ không thay đổi số dư ví. Hồ sơ chỉ cho xem nếu còn giao dịch gốc nhưng thiếu ví, thiếu danh mục hoặc số tiền hay loại giao dịch gốc không khớp.
 
 ### BR-TRANSFER-001 — Transfer giữa các ví không tạo transaction
 
@@ -216,7 +217,7 @@
 - **Edge cases:** Tổng danh mục cha và các con không xuất hiện đồng thời trong cùng chart tổng quan để tránh cộng trùng; transaction gắn trực tiếp vào cha vẫn phải thấy ở drill-down.
 - **Acceptance criteria:** Vay/cho vay/hoàn trả/transfer không làm thay đổi tổng thu/chi; chi trong category con đóng góp vào tổng cha; drill-down hiển thị đủ khoản trực tiếp và khoản ở con.
 - **Trạng thái:** Confirmed.
-- **AS-IS/GAP:** Source có các thẻ và chart tương ứng, nhưng chart phân loại hiện nhóm theo category được gắn trực tiếp; dashboard tính debt/loan vào thu/chi. Cách roll-up cây danh mục chưa được triển khai như mục tiêu.
+- **AS-IS/GAP:** Source có các thẻ và chart tương ứng, nhưng chart phân loại hiện nhóm theo category được gắn trực tiếp. Cách roll-up cây danh mục chưa được triển khai như mục tiêu.
 
 ### BR-DATA-001 — Dữ liệu thuộc người dùng, lưu cục bộ và offline
 
@@ -278,8 +279,7 @@ Không còn câu hỏi nghiệp vụ trong 7 quyết định discovery đã đư
 - Wallet yêu cầu nhập balance ban đầu; TO-BE bắt đầu từ 0.
 - Wallet hiện chưa lưu loại ví; UI chỉnh balance không chấp nhận số âm.
 - Xóa ví hiện là xóa cứng; TO-BE cần lưu trữ để bảo toàn lịch sử.
-- Source có `debt`/`loan` category nhưng chưa theo dõi từng khoản nợ/cho vay và repayment.
-- Dashboard hiện tính debt như income và loan như expense, trái với quy tắc đã xác nhận.
+- Các giao dịch vay hoặc cho vay cũ chưa có hồ sơ riêng vẫn cần đối chiếu trước khi liên kết với lịch sử thanh toán.
 - Category picker hiện không cho transaction gắn vào cha có con; mục tiêu cho phép.
 - Dashboard category chart chưa tổng hợp cây cha/con như mục tiêu.
 - Budget hiện lưu kỳ riêng lẻ, chưa tự lặp; có thể chồng ngân sách cha/con và có thể tính loan vào chi phí.

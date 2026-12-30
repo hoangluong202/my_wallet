@@ -101,17 +101,6 @@ class _TransactionsTabContentState extends State<TransactionsTabContent>
       );
 
       groupedMap.putIfAbsent(dateKey, () => []).add(tx);
-
-      switch (tx.category.type) {
-        case CategoryType.income:
-        case CategoryType.debt:
-          income += tx.amount;
-          break;
-        case CategoryType.expense:
-        case CategoryType.loan:
-          expense += tx.amount;
-          break;
-      }
     }
 
     final List<_GroupedDateData> tempData = [];
@@ -121,17 +110,14 @@ class _TransactionsTabContentState extends State<TransactionsTabContent>
       int totalDecreased = 0;
 
       for (final tx in entry.value) {
-        switch (tx.category.type) {
-          case CategoryType.income:
-          case CategoryType.debt:
-            totalIncreased += tx.amount;
-            break;
-          case CategoryType.expense:
-          case CategoryType.loan:
-            totalDecreased += tx.amount;
-            break;
+        if (tx.category.type == CategoryType.income) {
+          totalIncreased += tx.amount;
+        } else if (tx.category.type == CategoryType.expense) {
+          totalDecreased += tx.amount;
         }
       }
+      income += totalIncreased;
+      expense += totalDecreased;
 
       tempData.add(
         _GroupedDateData(

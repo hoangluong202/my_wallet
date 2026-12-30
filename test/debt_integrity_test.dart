@@ -3,14 +3,22 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_wallet/core/di/injector.dart';
 import 'package:my_wallet/database/app_database.dart';
+import 'package:my_wallet/features/auth/presentation/home/widgets/daily_income_expense_chart.dart';
 import 'package:my_wallet/features/transactions/data/repositories/transaction_repository_impl.dart';
 import 'package:my_wallet/features/transactions/presentation/form/transaction_payload.dart';
+import 'package:my_wallet/features/transactions/presentation/list/transaction_summary_card.dart';
+import 'package:my_wallet/features/transactions/presentation/list/transactions_tab_content.dart';
+import 'package:my_wallet/features/transactions/presentation/model/transaction_view_data.dart';
+import 'package:my_wallet/features/transactions/presentation/viewmodel/transactions_viewmodel.dart';
 import 'package:my_wallet/features/wallets/data/repositories/debt_repository_impl.dart';
+import 'package:my_wallet/features/wallets/data/repositories/wallet_repository_impl.dart';
 import 'package:my_wallet/features/wallets/domain/debt_obligation.dart';
+import 'package:my_wallet/features/wallets/domain/debt_repayment.dart';
 import 'package:my_wallet/features/wallets/presentation/list/debt_loans_page.dart';
 
 void main() {
@@ -215,6 +223,369 @@ void main() {
       const Duration(seconds: 4),
     );
   }
+
+  Future<void> addBank() => db.walletDao.insertWallet(
+    WalletsCompanion.insert(
+      id: 'bank',
+      name: 'Bank',
+      iconCode: 2,
+      createdAt: date,
+      updatedAt: date,
+    ),
+  );
+
+  Future<int> balance(String wallet) async =>
+      (await db.walletDao.getWalletById(wallet))!.balance;
+
+  test('invalid principal edits preserve payments and both wallets', () async {
+    await addBank();
+    final id = await create('debt');
+    final payment = await debts.addRepayment(
+      obligationId: id,
+      walletId: 'cash',
+      amount: 200,
+      date: date,
+    );
+    for (final (category, amount) in [('loan', 500), ('debt', 199)]) {
+      await expectLater(
+        transactions.updateTransaction(
+          TransactionPayload(
+            id: 'tx-debt',
+            categoryId: category,
+            walletId: 'bank',
+            amount: amount,
+            transactionDate: date,
+            createdAt: date,
+            updatedAt: date,
+          ),
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect((await debts.watchObligations().first).single.remaining, 300);
+      expect((await debts.watchRepayments(id).first).single.id, payment);
+      expect(await balance('cash'), 300);
+      expect(await balance('bank'), 0);
+    }
+  });
+
+  testWidgets(
+    'summary and monthly chart exclude principal and payment amounts',
+    (tester) async {
+      final id = await create('debt');
+      await create('loan');
+      await debts.addRepayment(
+        obligationId: id,
+        walletId: 'cash',
+        amount: 200,
+        date: date,
+      );
+      for (final type in ['income', 'expense']) {
+        await db.categoryDao.insertCategory(
+          CategoriesCompanion.insert(
+            id: type,
+            name: type,
+            type: type,
+            iconCode: 1,
+            createdAt: date,
+            updatedAt: date,
+          ),
+        );
+        await transactions.createTransaction(
+          TransactionPayload(
+            id: 'tx-$type',
+            walletId: 'cash',
+            categoryId: type,
+            amount: type == 'income' ? 120 : 70,
+            transactionDate: date,
+            createdAt: date,
+            updatedAt: date,
+          ),
+        );
+      }
+      final viewModel = TransactionsViewModel(transactions);
+      final items = (await transactions.getAllTransactions())
+          .map(TransactionViewData.fromDomain)
+          .toList();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TransactionsTabContent(
+              transactions: items,
+              walletsStream: const Stream.empty(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final summary = tester.widget<TransactionsSummaryCard>(
+        find.byType(TransactionsSummaryCard),
+      );
+      expect(summary.totalIncome, 120);
+      expect(summary.totalExpense, 70);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DailyIncomeExpenseChart(transactionsViewModel: viewModel),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final chart = tester.widget<BarChart>(find.byType(BarChart));
+      expect(chart.data.barGroups.first.barRods.map((rod) => rod.toY), [
+        120,
+        70,
+      ]);
+      expect(await balance('cash'), -150);
+    },
+  );
+
+  test(
+    'moving and correcting a payment preserves its identity and date',
+    () async {
+      await addBank();
+      final id = await create('loan');
+      final payment = await debts.addRepayment(
+        obligationId: id,
+        walletId: 'cash',
+        amount: 120,
+        date: date,
+      );
+      final old = (await debts.watchRepayments(id).first).single;
+      DebtRepayment edit(int amount) => DebtRepayment(
+        id: payment,
+        obligationId: id,
+        walletId: 'bank',
+        amount: amount,
+        repaymentDate: old.repaymentDate,
+        createdAt: old.createdAt,
+        updatedAt: date,
+        note: 'Correction',
+      );
+      await db.walletDao.setArchived('bank', true);
+      await expectLater(debts.updateRepayment(edit(180)), throwsStateError);
+      expect(await balance('cash'), -380);
+      expect(await balance('bank'), 0);
+      await db.walletDao.setArchived('bank', false);
+      await debts.updateRepayment(edit(180));
+      expect(await balance('cash'), -500);
+      expect(await balance('bank'), 180);
+      await db.walletDao.setArchived('bank', true);
+      await debts.updateRepayment(edit(90));
+      expect(await balance('bank'), 90);
+      final latest = (await debts.watchRepayments(id).first).single;
+      expect(latest.id, payment);
+      expect(latest.repaymentDate, date);
+      expect(latest.walletName, 'Bank');
+      expect(latest.note, 'Correction');
+      expect((await debts.watchObligations().first).single.remaining, 410);
+      await debts.deleteRepayment(payment);
+      expect(await balance('bank'), 0);
+      expect(await balance('cash'), -500);
+    },
+  );
+
+  for (final type in ['debt', 'loan']) {
+    final sign = type == 'debt' ? 1 : -1;
+    test(
+      'deleting a $type reverses each wallet after moving the principal',
+      () async {
+        await addBank();
+        await db.walletDao.updateBalance('cash', 800);
+        await db.walletDao.updateBalance('bank', 40);
+        final id = await create(type);
+        final payment = await debts.addRepayment(
+          obligationId: id,
+          walletId: 'cash',
+          amount: 175,
+          date: date,
+          note: 'First',
+        );
+        final newDate = date.add(const Duration(days: 2));
+        await db.walletDao.setArchived('cash', true);
+        await transactions.updateTransaction(
+          TransactionPayload(
+            id: 'tx-$type',
+            categoryId: type,
+            walletId: 'bank',
+            amount: 600,
+            transactionDate: newDate,
+            createdAt: date,
+            updatedAt: newDate,
+            note: 'Moved',
+          ),
+        );
+        final wallets = WalletRepositoryImpl(db);
+        expect((await db.walletDao.getWalletById('cash'))!.isArchived, isTrue);
+        await expectLater(
+          wallets.deleteWallet('cash'),
+          throwsA(isA<Exception>()),
+        );
+        expect(await balance('cash'), 800 - sign * 175);
+        expect(await balance('bank'), 40 + sign * 600);
+        final next = await debts.addRepayment(
+          obligationId: id,
+          walletId: 'bank',
+          amount: 125,
+          date: newDate,
+        );
+        final history = await debts.watchRepayments(id).first;
+        expect(history.map((p) => p.id), [next, payment]);
+        expect(history.map((p) => p.walletName), ['Bank', 'Cash']);
+        expect(history.last.note, 'First');
+        final item = (await debts.watchObligations().first).single;
+        expect(item.remaining, 300);
+        expect(item.walletName, 'Bank');
+        expect(item.note, 'Moved');
+        expect(item.createdAt, newDate);
+        expect(await balance('bank'), 40 + sign * 475);
+
+        final detail = StreamIterator(
+          TransactionsViewModel(transactions).watchTransactionById('tx-$type'),
+        );
+        addTearDown(detail.cancel);
+        expect(await detail.moveNext(), isTrue);
+        expect(detail.current?.amount, 600);
+        await debts.deleteObligation(id);
+        expect(await detail.moveNext(), isTrue);
+        expect(detail.current, isNull);
+        expect(await debts.watchRepayments(id).first, isEmpty);
+        expect(await db.debtDao.getObligation(id), isNull);
+        expect(await db.transactionDao.getTransactionById('tx-$type'), isNull);
+        await expectLater(debts.deleteObligation(id), throwsStateError);
+        expect(await balance('cash'), 800);
+        expect(await balance('bank'), 40);
+        expect((await db.walletDao.getWalletById('cash'))!.isArchived, isTrue);
+        await wallets.deleteWallet('cash');
+        expect(await db.walletDao.getWalletById('cash'), isNull);
+      },
+    );
+
+    test('deleting an unpaid $type preserves another principal', () async {
+      final id = await create(type);
+      final other = await create(type == 'debt' ? 'loan' : 'debt');
+      await debts.deleteObligation(id);
+      expect(await balance('cash'), -sign * 500);
+      expect((await db.debtDao.getAllObligations()).single.id, other);
+      expect(await db.transactionDao.getTransactionById('tx-$type'), isNull);
+    });
+
+    testWidgets('confirm or cancel deleting a fully settled $type', (
+      tester,
+    ) async {
+      await db.customStatement('PRAGMA foreign_keys = ON');
+      final id = await create(type);
+      for (final amount in [150, 350]) {
+        await debts.addRepayment(
+          obligationId: id,
+          walletId: 'cash',
+          amount: amount,
+          date: date,
+        );
+      }
+      await showDebts(tester);
+      expect(find.text('Remaining: 0'), findsOneWidget);
+      expect(
+        find.text(type == 'debt' ? 'Repaid: 500' : 'Collected: 500'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Cash ·'), findsNWidgets(3));
+      await tester.tap(find.byTooltip('Delete $type'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('all its payments'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await db.debtDao.getRepayments(id), hasLength(2));
+      expect(await transactions.getTransactionById('tx-$type'), isNotNull);
+      await tester.tap(find.byTooltip('Delete $type'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('No debts or loans recorded'), findsOneWidget);
+      expect(await db.debtDao.getRepayments(id), isEmpty);
+      expect(await transactions.getTransactionById('tx-$type'), isNull);
+      expect(await balance('cash'), 0);
+    });
+  }
+
+  test(
+    'failed final delete rolls back the balance and all payment history',
+    () async {
+      final id = await create('loan');
+      final payment = await debts.addRepayment(
+        obligationId: id,
+        walletId: 'cash',
+        amount: 175,
+        date: date,
+      );
+      await db.customStatement('''
+      CREATE TRIGGER prevent_delete BEFORE DELETE ON transactions
+      BEGIN SELECT RAISE(ABORT, 'fixture error'); END
+    ''');
+      await expectLater(debts.deleteObligation(id), throwsA(isA<Exception>()));
+      expect((await debts.watchObligations().first).single.remaining, 325);
+      expect((await debts.watchRepayments(id).first).single.id, payment);
+      expect(await transactions.getTransactionById('tx-loan'), isNotNull);
+      expect(await balance('cash'), -325);
+    },
+  );
+
+  test(
+    'missing payment wallet and mismatched principal cannot change balances',
+    () async {
+      await addBank();
+      final id = await create('debt');
+      await debts.addRepayment(
+        obligationId: id,
+        walletId: 'bank',
+        amount: 150,
+        date: date,
+      );
+      await db.walletDao.deleteWallet('bank');
+      expect(
+        (await debts.watchObligations().first).single.missingLink,
+        MissingDebtLink.paymentWallet,
+      );
+      await expectLater(debts.deleteObligation(id), throwsStateError);
+      await db.customStatement(
+        "UPDATE transactions SET amount = 800 WHERE id = 'tx-debt'",
+      );
+      expect(
+        (await debts.watchObligations().first).single.missingLink,
+        MissingDebtLink.inconsistentPrincipal,
+      );
+      await expectLater(debts.deleteObligation(id), throwsStateError);
+      expect(await balance('cash'), 500);
+      expect((await debts.watchRepayments(id).first).single.amount, 150);
+    },
+  );
+
+  testWidgets('deleting one payment updates remaining, history and wallet', (
+    tester,
+  ) async {
+    final id = await create('loan');
+    await debts.addRepayment(
+      obligationId: id,
+      walletId: 'cash',
+      amount: 175,
+      date: date,
+    );
+    await showDebts(tester);
+    await tester.tap(find.byTooltip('Delete repayment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(await balance('cash'), -325);
+    await tester.tap(find.byTooltip('Delete repayment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(await balance('cash'), -500);
+    expect(find.text('Remaining: 500'), findsOneWidget);
+    expect(find.text('175'), findsNothing);
+    expect(find.text('Record collection'), findsOneWidget);
+    expect(await db.debtDao.getRepayments(id), isEmpty);
+    expect(await transactions.getTransactionById('tx-loan'), isNotNull);
+  });
 
   testWidgets(
     'opening the page deletes only empty records missing a principal',

@@ -117,20 +117,27 @@ class WalletRepositoryImpl implements WalletRepository {
   @override
   Future<void> deleteWallet(String id) async {
     try {
-      final wallet = await _database.walletDao.getWalletById(id);
-      if (wallet == null) throw StateError('Wallet not found');
-      if (!wallet.isArchived) {
-        throw StateError('Archive the wallet before permanently deleting it');
-      }
-      if (await _database.walletDao.countTransactions(id) > 0) {
-        throw StateError('A wallet with transaction history cannot be deleted');
-      }
-      if (await _database.balanceAdjustmentDao.countForWallet(id) > 0) {
-        throw StateError(
-          'A wallet with balance adjustment history cannot be deleted',
-        );
-      }
-      await _database.walletDao.deleteWallet(id);
+      await _database.transaction(() async {
+        final wallet = await _database.walletDao.getWalletById(id);
+        if (wallet == null) throw StateError('Wallet not found');
+        if (!wallet.isArchived) {
+          throw StateError('Archive the wallet before permanently deleting it');
+        }
+        if (await _database.walletDao.countTransactions(id) > 0) {
+          throw StateError(
+            'A wallet with transaction history cannot be deleted',
+          );
+        }
+        if (await _database.balanceAdjustmentDao.countForWallet(id) > 0) {
+          throw StateError(
+            'A wallet with balance adjustment history cannot be deleted',
+          );
+        }
+        if (await _database.debtDao.hasRepaymentsForWallet(id)) {
+          throw StateError('A wallet with repayment history cannot be deleted');
+        }
+        await _database.walletDao.deleteWallet(id);
+      });
     } catch (e) {
       throw Exception('Failed to delete wallet: $e');
     }

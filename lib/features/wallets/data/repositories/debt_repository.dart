@@ -3,6 +3,7 @@ import '../../domain/debt_repayment.dart';
 
 abstract class DebtRepository {
   Future<void> deleteEmptyOrphans();
+  Future<void> deleteObligation(String obligationId);
   Future<void> deleteOrphan(String obligationId);
   Stream<List<DebtObligation>> watchObligations();
   Stream<List<DebtRepayment>> watchRepayments(String obligationId);

@@ -203,3 +203,9 @@ Ghi nhận khi có giao dịch thật. Chỉ cần mô tả thao tác và điể
 - Tái hiện lỗi `TextEditingController was used after being disposed` khi lưu tiền trong lúc bàn phím đang mở. Thao tác ghi có thể đã hoàn tất trước khi giao diện báo lỗi. Kiểm tra lịch sử trước khi nhập lại.
 - Hộp thoại thêm và sửa dùng chung ô nhập do Flutter quản lý. Khi lưu, nút bị khóa để tránh ghi trùng. Lỗi ghi được hiển thị trong hộp thoại, giữ nguyên số tiền để thử lại.
 - Kiểm thử cả hai chiều tiền, chạm lưu hai lần, hủy sửa, nhập quá số còn lại, thử lại sau lỗi và hoàn tác nếu xóa lịch sử thất bại.
+
+### Xóa khoản vay và đối chiếu số dư
+
+- Nút xóa trên từng khoản yêu cầu xác nhận trước khi xóa cả giao dịch gốc và lịch sử. Mỗi ví được hoàn tác theo tổng biến động của chính ví đó, kể cả khi đã đổi ví của giao dịch gốc hoặc đã tất toán. Khi còn lịch sử, thao tác xóa trực tiếp ở Transactions hướng người dùng về Debts and loans.
+- Lịch sử hiển thị ví, thời gian, số tiền và ghi chú, sắp theo lần thanh toán mới nhất. Ví còn lịch sử thanh toán không thể bị xóa vĩnh viễn.
+- Bổ sung kiểm thử sửa và xóa từng lần, chuyển ví, số dư ví đã lưu trữ, lỗi khi xóa giao dịch gốc và tổng thu chi. Không thay đổi schema.

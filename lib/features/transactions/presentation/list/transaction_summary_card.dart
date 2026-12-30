@@ -41,7 +41,7 @@ class TransactionsSummaryCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Net balance',
+                  'Net income',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colors.onSurfaceVariant,
                     fontWeight: FontWeight.w600,

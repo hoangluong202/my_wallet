@@ -242,16 +242,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
           transaction.amount,
         );
 
-        await _database.walletDao.updateWallet(
-          WalletsCompanion(
-            id: Value(wallet.id),
-            name: Value(wallet.name),
-            balance: Value(newBalance),
-            iconCode: Value(wallet.iconCode),
-            createdAt: Value(wallet.createdAt),
-            updatedAt: Value(DateTime.now()),
-          ),
-        );
+        await _database.walletDao.updateBalance(wallet.id, newBalance);
 
         if (categoryType == CategoryType.debt ||
             categoryType == CategoryType.loan) {
@@ -301,29 +292,18 @@ class TransactionRepositoryImpl implements TransactionRepository {
         if (oldWallet == null) {
           throw Exception('Wallet not found');
         }
-        {
-          final oldCategoryType = CategoryType.values.firstWhere(
-            (e) => e.name == oldCategory.type,
-            orElse: () => CategoryType.expense,
-          );
+        final oldCategoryType = CategoryType.values.firstWhere(
+          (e) => e.name == oldCategory.type,
+          orElse: () => CategoryType.expense,
+        );
 
-          final revertedBalance = _reverseBalanceEffect(
-            oldWallet.balance,
-            oldCategoryType,
-            oldTransaction.amount,
-          );
+        final revertedBalance = _reverseBalanceEffect(
+          oldWallet.balance,
+          oldCategoryType,
+          oldTransaction.amount,
+        );
 
-          await _database.walletDao.updateWallet(
-            WalletsCompanion(
-              id: Value(oldWallet.id),
-              name: Value(oldWallet.name),
-              balance: Value(revertedBalance),
-              iconCode: Value(oldWallet.iconCode),
-              createdAt: Value(oldWallet.createdAt),
-              updatedAt: Value(DateTime.now()),
-            ),
-          );
-        }
+        await _database.walletDao.updateBalance(oldWallet.id, revertedBalance);
 
         final newWallet = await _database.walletDao.getWalletById(
           transaction.walletId,
@@ -366,7 +346,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
                 principalTransactionId: Value(transaction.id),
                 type: Value(newCategoryType.name),
                 principal: Value(transaction.amount),
-                createdAt: Value(obligation.createdAt),
+                createdAt: Value(transaction.transactionDate),
               ),
             );
           }
@@ -391,20 +371,12 @@ class TransactionRepositoryImpl implements TransactionRepository {
           transaction.amount,
         );
 
-        await _database.walletDao.updateWallet(
-          WalletsCompanion(
-            id: Value(newWallet.id),
-            name: Value(newWallet.name),
-            balance: Value(newBalance),
-            iconCode: Value(newWallet.iconCode),
-            createdAt: Value(newWallet.createdAt),
-            updatedAt: Value(DateTime.now()),
-          ),
-        );
+        await _database.walletDao.updateBalance(newWallet.id, newBalance);
 
-        await _database.transactionDao.updateTransaction(
+        final updated = await _database.transactionDao.updateTransaction(
           _payloadToCompanion(transaction),
         );
+        if (!updated) throw StateError('Transaction was not updated');
       });
     } catch (e) {
       throw Exception('Error: $e');
@@ -444,7 +416,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
         if (obligation != null &&
             await _database.debtDao.repaymentCount(obligation.id) > 0) {
           throw StateError(
-            'Delete repayments before deleting this debt or loan transaction',
+            'Use Debts and loans to delete this transaction and its payments together',
           );
         }
 
@@ -454,22 +426,15 @@ class TransactionRepositoryImpl implements TransactionRepository {
           transaction.amount,
         );
 
-        await _database.walletDao.updateWallet(
-          WalletsCompanion(
-            id: Value(wallet.id),
-            name: Value(wallet.name),
-            balance: Value(newBalance),
-            iconCode: Value(wallet.iconCode),
-            createdAt: Value(wallet.createdAt),
-            updatedAt: Value(DateTime.now()),
-          ),
-        );
+        await _database.walletDao.updateBalance(wallet.id, newBalance);
 
         // Older connections may not enforce SQLite's ON DELETE CASCADE.
         if (obligation != null) {
           await _database.debtDao.deleteObligation(obligation.id);
         }
-        await _database.transactionDao.deleteTransaction(id);
+        if (await _database.transactionDao.deleteTransaction(id) != 1) {
+          throw StateError('Transaction was not deleted');
+        }
       });
     } catch (e) {
       throw Exception('Failed to delete transaction: $e');

@@ -12,6 +12,8 @@ class DebtLoansViewModel extends ChangeNotifier {
     yield* _repository.watchObligations();
   }
 
+  Future<void> deleteObligation(String id) => _repository.deleteObligation(id);
+
   Future<void> deleteOrphan(String id) => _repository.deleteOrphan(id);
 
   Stream<List<DebtRepayment>> repayments(String id) =>

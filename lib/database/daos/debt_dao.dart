@@ -9,7 +9,12 @@ typedef DebtSummary = ({
   DebtObligationData obligation,
   bool hasTransaction,
   String? walletId,
-  bool hasCategory,
+  String? walletName,
+  String? categoryType,
+  int? transactionAmount,
+  DateTime? transactionDate,
+  String? note,
+  bool missingPaymentWallet,
   int repaid,
 });
 
@@ -39,6 +44,9 @@ class DebtDao extends DatabaseAccessor<AppDatabase> with _$DebtDaoMixin {
   Selectable<DebtSummary> summaries({String? obligationId}) {
     final categories = attachedDatabase.categories;
     final total = debtRepayments.amount.sum();
+    final paymentWallet = alias(wallets, 'payment_wallet');
+    final paymentCount = debtRepayments.id.count();
+    final walletCount = paymentWallet.id.count();
     final query =
         select(debtObligations).join([
             leftOuterJoin(
@@ -61,11 +69,32 @@ class DebtDao extends DatabaseAccessor<AppDatabase> with _$DebtDaoMixin {
               debtRepayments.obligationId.equalsExp(debtObligations.id),
               useColumns: false,
             ),
+            leftOuterJoin(
+              paymentWallet,
+              paymentWallet.id.equalsExp(debtRepayments.walletId),
+              useColumns: false,
+            ),
           ])
-          ..addColumns([transactions.id, wallets.id, categories.id, total])
+          ..addColumns([
+            transactions.id,
+            transactions.amount,
+            transactions.transactionDate,
+            transactions.note,
+            wallets.id,
+            wallets.name,
+            categories.type,
+            total,
+            paymentCount,
+            walletCount,
+          ])
           ..groupBy([debtObligations.id])
           ..orderBy([
-            OrderingTerm.desc(debtObligations.createdAt),
+            OrderingTerm.desc(
+              coalesce([
+                transactions.transactionDate,
+                debtObligations.createdAt,
+              ]),
+            ),
             OrderingTerm.asc(debtObligations.id),
           ]);
     if (obligationId != null) {
@@ -76,7 +105,12 @@ class DebtDao extends DatabaseAccessor<AppDatabase> with _$DebtDaoMixin {
         obligation: row.readTable(debtObligations),
         hasTransaction: row.read(transactions.id) != null,
         walletId: row.read(wallets.id),
-        hasCategory: row.read(categories.id) != null,
+        walletName: row.read(wallets.name),
+        categoryType: row.read(categories.type),
+        transactionAmount: row.read(transactions.amount),
+        transactionDate: row.read(transactions.transactionDate),
+        note: row.read(transactions.note),
+        missingPaymentWallet: row.read(paymentCount) != row.read(walletCount),
         repaid: row.read(total) ?? 0,
       ),
     );
@@ -134,11 +168,38 @@ class DebtDao extends DatabaseAccessor<AppDatabase> with _$DebtDaoMixin {
     return (await query.getSingle()).read(debtRepayments.amount.sum()) ?? 0;
   }
 
-  Stream<List<DebtRepaymentData>> watchRepayments(String obligationId) =>
-      (select(debtRepayments)
-            ..where((item) => item.obligationId.equals(obligationId))
-            ..orderBy([(item) => OrderingTerm.asc(item.repaymentDate)]))
-          .watch();
+  Future<bool> hasRepaymentsForWallet(String walletId) async =>
+      await (select(debtRepayments)
+            ..where((item) => item.walletId.equals(walletId))
+            ..limit(1))
+          .getSingleOrNull() !=
+      null;
+
+  Stream<List<({DebtRepaymentData payment, String? walletName})>>
+  watchRepayments(String obligationId) {
+    final query =
+        select(debtRepayments).join([
+            leftOuterJoin(
+              wallets,
+              wallets.id.equalsExp(debtRepayments.walletId),
+              useColumns: false,
+            ),
+          ])
+          ..addColumns([wallets.name])
+          ..where(debtRepayments.obligationId.equals(obligationId))
+          ..orderBy([
+            OrderingTerm.desc(debtRepayments.repaymentDate),
+            OrderingTerm.desc(debtRepayments.rowId),
+          ]);
+    return query
+        .map(
+          (row) => (
+            payment: row.readTable(debtRepayments),
+            walletName: row.read(wallets.name),
+          ),
+        )
+        .watch();
+  }
 
   Future<int> updateRepayment(DebtRepaymentsCompanion value) => (update(
     debtRepayments,

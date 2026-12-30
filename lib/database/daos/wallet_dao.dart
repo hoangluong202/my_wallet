@@ -58,12 +58,13 @@ class WalletDao extends DatabaseAccessor<AppDatabase> with _$WalletDaoMixin {
   }
 
   Future<void> updateBalance(String id, int newBalance) async {
-    await (update(wallets)..where((t) => t.id.equals(id))).write(
+    final count = await (update(wallets)..where((t) => t.id.equals(id))).write(
       WalletsCompanion(
         balance: Value(newBalance),
         updatedAt: Value(DateTime.now()),
       ),
     );
+    if (count != 1) throw StateError('Wallet balance was not updated');
   }
 
   Future<int> deleteWallet(String id) async {

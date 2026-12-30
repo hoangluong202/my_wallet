@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
+import '../../../categories/domain/category.dart';
 import '../../domain/debt_obligation.dart';
 import '../../domain/debt_repayment.dart';
 import 'debt_loans_viewmodel.dart';
@@ -65,11 +66,14 @@ class _ObligationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borrowed = obligation.type.name == 'debt';
+    final borrowed = obligation.type == CategoryType.debt;
+    final kind = borrowed ? 'debt' : 'loan';
     final message = switch (obligation.missingLink) {
       MissingDebtLink.transaction => 'Original transaction missing',
       MissingDebtLink.wallet => 'Original wallet missing',
       MissingDebtLink.category => 'Original category missing',
+      MissingDebtLink.paymentWallet => 'Payment wallet missing',
+      MissingDebtLink.inconsistentPrincipal => 'Principal details do not match',
       null => null,
     };
     return Card(
@@ -78,10 +82,32 @@ class _ObligationCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              borrowed ? 'Borrowed' : 'Lent',
-              style: Theme.of(context).textTheme.titleMedium,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(switch (obligation.type) {
+                    CategoryType.debt => 'Borrowed',
+                    CategoryType.loan => 'Lent',
+                    _ => 'Unknown type',
+                  }, style: Theme.of(context).textTheme.titleMedium),
+                ),
+                if (message == null)
+                  IconButton(
+                    tooltip: 'Delete $kind',
+                    icon: const Icon(Icons.delete_outline),
+                    color: Theme.of(context).colorScheme.error,
+                    onPressed: () => _deleteObligation(context, kind),
+                  ),
+              ],
             ),
+            Text(
+              [
+                if (obligation.walletName != null) obligation.walletName!,
+                DateFormatter.formatDate(obligation.createdAt),
+              ].join(' · '),
+            ),
+            if (obligation.note?.trim().isNotEmpty == true)
+              Text(obligation.note!),
             const SizedBox(height: 6),
             if (message != null) ...[
               Text(
@@ -90,7 +116,6 @@ class _ObligationCard extends StatelessWidget {
                     : '$message. This record is read-only.',
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-              Text(DateFormatter.formatDate(obligation.createdAt)),
             ] else
               Text(
                 'Remaining: ${CurrencyFormatter.formatVND(obligation.remaining)}',
@@ -98,6 +123,10 @@ class _ObligationCard extends StatelessWidget {
             Text(
               'Principal: ${CurrencyFormatter.formatVND(obligation.principal)}',
             ),
+            if (obligation.repaid > 0)
+              Text(
+                '${borrowed ? "Repaid" : "Collected"}: ${CurrencyFormatter.formatVND(obligation.repaid)}',
+              ),
             if (message == null && obligation.remaining > 0)
               Align(
                 alignment: Alignment.centerRight,
@@ -111,18 +140,24 @@ class _ObligationCard extends StatelessWidget {
             if (obligation.repaid > 0)
               StreamBuilder<List<DebtRepayment>>(
                 stream: viewModel.repayments(obligation.id),
-                builder: (context, snapshot) => Column(
-                  children: (snapshot.data ?? [])
-                      .map(
-                        (item) => _RepaymentRow(
-                          repayment: item,
-                          viewModel: viewModel,
-                          readOnly: message != null,
-                          remaining: obligation.remaining,
-                        ),
-                      )
-                      .toList(),
-                ),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const Text('Could not load payment history.');
+                  }
+                  if (!snapshot.hasData) return const LinearProgressIndicator();
+                  return Column(
+                    children: snapshot.data!
+                        .map(
+                          (item) => _RepaymentRow(
+                            repayment: item,
+                            viewModel: viewModel,
+                            readOnly: message != null,
+                            remaining: obligation.remaining,
+                          ),
+                        )
+                        .toList(),
+                  );
+                },
               ),
             if (obligation.missingLink == MissingDebtLink.transaction)
               Align(
@@ -140,6 +175,25 @@ class _ObligationCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _deleteObligation(BuildContext context, String kind) async {
+    final amount = CurrencyFormatter.formatVND(obligation.principal);
+    final confirmed = await context.showConfirmDialog(
+      title: 'Delete $kind?',
+      content:
+          'Delete the $amount VND transaction and all its payments? This will reverse their effects on each wallet.',
+      confirmText: 'Delete',
+      isDangerous: true,
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await viewModel.deleteObligation(obligation.id);
+    } catch (_) {
+      if (context.mounted) {
+        context.showErrorMessage('Could not delete this $kind.');
+      }
+    }
   }
 
   Future<void> _deleteOrphan(BuildContext context) async {
@@ -163,7 +217,7 @@ class _ObligationCard extends StatelessWidget {
   Future<void> _showRepaymentDialog(BuildContext context) => showDialog<void>(
     context: context,
     builder: (_) => RepaymentDialog(
-      title: obligation.type.name == 'debt'
+      title: obligation.type == CategoryType.debt
           ? 'Record repayment'
           : 'Record collection',
       maximum: obligation.remaining,
@@ -191,7 +245,11 @@ class _RepaymentRow extends StatelessWidget {
     contentPadding: EdgeInsets.zero,
     title: Text(CurrencyFormatter.formatVND(repayment.amount)),
     subtitle: Text(
-      '${repayment.repaymentDate.year}-${repayment.repaymentDate.month.toString().padLeft(2, '0')}-${repayment.repaymentDate.day.toString().padLeft(2, '0')}',
+      [
+        repayment.walletName ?? 'Missing wallet',
+        DateFormatter.formatDateTime(repayment.repaymentDate),
+        if (repayment.note?.trim().isNotEmpty == true) repayment.note!,
+      ].join(' · '),
     ),
     trailing: readOnly
         ? null
@@ -213,6 +271,15 @@ class _RepaymentRow extends StatelessWidget {
   );
 
   Future<void> _delete(BuildContext context) async {
+    final amount = CurrencyFormatter.formatVND(repayment.amount);
+    final confirmed = await context.showConfirmDialog(
+      title: 'Delete payment?',
+      content:
+          'Reverse this $amount VND payment in ${repayment.walletName} and remove it from the history?',
+      confirmText: 'Delete',
+      isDangerous: true,
+    );
+    if (confirmed != true || !context.mounted) return;
     try {
       await viewModel.deleteRepayment(repayment.id);
     } catch (_) {

@@ -15,10 +15,14 @@ class TransactionsViewModel {
     );
   }
 
-  Stream<TransactionViewData> watchTransactionById(String transactionId) {
+  Stream<TransactionViewData?> watchTransactionById(String transactionId) {
     return _transactionRepository
         .watchTransactionById(transactionId)
-        .map((transaction) => TransactionViewData.fromDomain(transaction!));
+        .map(
+          (transaction) => transaction == null
+              ? null
+              : TransactionViewData.fromDomain(transaction),
+        );
   }
 
   Future<String> addTransaction(TransactionPayload transaction) async {

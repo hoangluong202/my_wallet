@@ -78,7 +78,7 @@ class DailyIncomeExpenseChart extends StatelessWidget {
 
               final income = monthTransactions.fold<int>(0, (sum, transaction) {
                 final type = transaction.category.type;
-                if (type == CategoryType.income || type == CategoryType.debt) {
+                if (type == CategoryType.income) {
                   return sum + transaction.amount;
                 }
                 return sum;
@@ -89,7 +89,7 @@ class DailyIncomeExpenseChart extends StatelessWidget {
                 transaction,
               ) {
                 final type = transaction.category.type;
-                if (type == CategoryType.expense || type == CategoryType.loan) {
+                if (type == CategoryType.expense) {
                   return sum + transaction.amount;
                 }
                 return sum;

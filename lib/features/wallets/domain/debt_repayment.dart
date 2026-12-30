@@ -3,6 +3,7 @@ class DebtRepayment {
     required this.id,
     required this.obligationId,
     required this.walletId,
+    this.walletName,
     required this.amount,
     required this.repaymentDate,
     required this.note,
@@ -13,6 +14,7 @@ class DebtRepayment {
   final String id;
   final String obligationId;
   final String walletId;
+  final String? walletName;
   final int amount;
   final DateTime repaymentDate;
   final String? note;
