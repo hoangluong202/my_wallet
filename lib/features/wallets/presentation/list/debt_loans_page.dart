@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../domain/debt_obligation.dart';
 import '../../domain/debt_repayment.dart';
 import 'debt_loans_viewmodel.dart';
+import 'repayment_dialog.dart';
 
 class DebtLoansPage extends StatefulWidget {
   const DebtLoansPage({super.key});
@@ -16,12 +18,19 @@ class DebtLoansPage extends StatefulWidget {
 class _DebtLoansPageState extends State<DebtLoansPage> {
   late final DebtLoansViewModel _viewModel =
       GetIt.instance<DebtLoansViewModel>();
+  late final _obligations = _viewModel.loadObligations();
+
+  @override
+  void dispose() {
+    _viewModel.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Debts and loans')),
     body: StreamBuilder<List<DebtObligation>>(
-      stream: _viewModel.obligations,
+      stream: _obligations,
       builder: (context, snapshot) {
         if (snapshot.hasError) return Center(child: Text('${snapshot.error}'));
         if (!snapshot.hasData) {
@@ -76,7 +85,9 @@ class _ObligationCard extends StatelessWidget {
             const SizedBox(height: 6),
             if (message != null) ...[
               Text(
-                '$message. This record is read-only.',
+                obligation.missingLink == MissingDebtLink.transaction
+                    ? '$message. Payment history only.'
+                    : '$message. This record is read-only.',
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
               Text(DateFormatter.formatDate(obligation.createdAt)),
@@ -107,9 +118,22 @@ class _ObligationCard extends StatelessWidget {
                           repayment: item,
                           viewModel: viewModel,
                           readOnly: message != null,
+                          remaining: obligation.remaining,
                         ),
                       )
                       .toList(),
+                ),
+              ),
+            if (obligation.missingLink == MissingDebtLink.transaction)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Delete record'),
+                  onPressed: () => _deleteOrphan(context),
                 ),
               ),
           ],
@@ -118,64 +142,35 @@ class _ObligationCard extends StatelessWidget {
     );
   }
 
-  Future<void> _showRepaymentDialog(BuildContext context) async {
-    final controller = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          obligation.type.name == 'debt'
-              ? 'Record repayment'
-              : 'Record collection',
-        ),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Amount (VND)'),
-            validator: (value) {
-              final amount = int.tryParse((value ?? '').replaceAll('.', ''));
-              if (amount == null ||
-                  amount <= 0 ||
-                  amount > obligation.remaining) {
-                return 'Enter an amount up to the remaining balance';
-              }
-              return null;
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              final amount = int.parse(controller.text.replaceAll('.', ''));
-              try {
-                await viewModel.addRepayment(
-                  obligation: obligation,
-                  amount: amount,
-                );
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-              } catch (error) {
-                if (dialogContext.mounted) {
-                  ScaffoldMessenger.of(
-                    dialogContext,
-                  ).showSnackBar(SnackBar(content: Text('$error')));
-                }
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+  Future<void> _deleteOrphan(BuildContext context) async {
+    final confirmed = await context.showConfirmDialog(
+      title: 'Delete record?',
+      content:
+          'Permanently delete this record and its payment history? Wallet balances will stay the same.',
+      confirmText: 'Delete',
+      isDangerous: true,
     );
-    controller.dispose();
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await viewModel.deleteOrphan(obligation.id);
+    } catch (_) {
+      if (context.mounted) {
+        context.showErrorMessage('Could not delete this record.');
+      }
+    }
   }
+
+  Future<void> _showRepaymentDialog(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (_) => RepaymentDialog(
+      title: obligation.type.name == 'debt'
+          ? 'Record repayment'
+          : 'Record collection',
+      maximum: obligation.remaining,
+      onSave: (amount) =>
+          viewModel.addRepayment(obligation: obligation, amount: amount),
+    ),
+  );
 }
 
 class _RepaymentRow extends StatelessWidget {
@@ -183,8 +178,10 @@ class _RepaymentRow extends StatelessWidget {
     required this.repayment,
     required this.viewModel,
     required this.readOnly,
+    required this.remaining,
   });
   final bool readOnly;
+  final int remaining;
   final DebtRepayment repayment;
   final DebtLoansViewModel viewModel;
 
@@ -209,51 +206,40 @@ class _RepaymentRow extends StatelessWidget {
               IconButton(
                 tooltip: 'Delete repayment',
                 icon: const Icon(Icons.delete_outline),
-                onPressed: () => viewModel.deleteRepayment(repayment.id),
+                onPressed: () => _delete(context),
               ),
             ],
           ),
   );
 
-  Future<void> _edit(BuildContext context) async {
-    final controller = TextEditingController(text: '${repayment.amount}');
-    final amount = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Edit repayment'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Amount (VND)'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              int.tryParse(controller.text.replaceAll('.', '')),
-            ),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (amount == null || amount <= 0) return;
-    await viewModel.updateRepayment(
-      DebtRepayment(
-        id: repayment.id,
-        obligationId: repayment.obligationId,
-        walletId: repayment.walletId,
-        amount: amount,
-        repaymentDate: repayment.repaymentDate,
-        note: repayment.note,
-        createdAt: repayment.createdAt,
-        updatedAt: DateTime.now(),
-      ),
-    );
+  Future<void> _delete(BuildContext context) async {
+    try {
+      await viewModel.deleteRepayment(repayment.id);
+    } catch (_) {
+      if (context.mounted) {
+        context.showErrorMessage('Could not delete this payment.');
+      }
+    }
   }
+
+  Future<void> _edit(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (_) => RepaymentDialog(
+      title: 'Edit repayment',
+      initialAmount: repayment.amount,
+      maximum: remaining + repayment.amount,
+      onSave: (amount) => viewModel.updateRepayment(
+        DebtRepayment(
+          id: repayment.id,
+          obligationId: repayment.obligationId,
+          walletId: repayment.walletId,
+          amount: amount,
+          repaymentDate: repayment.repaymentDate,
+          note: repayment.note,
+          createdAt: repayment.createdAt,
+          updatedAt: DateTime.now(),
+        ),
+      ),
+    ),
+  );
 }

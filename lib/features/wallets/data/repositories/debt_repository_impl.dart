@@ -45,6 +45,28 @@ class DebtRepositoryImpl implements DebtRepository {
   );
 
   @override
+  Future<void> deleteEmptyOrphans() async {
+    await _database.debtDao.deleteEmptyOrphans();
+  }
+
+  @override
+  Future<void> deleteOrphan(String obligationId) async {
+    await _database.transaction(() async {
+      final row = await _database.debtDao
+          .summaries(obligationId: obligationId)
+          .getSingleOrNull();
+      if (row == null || row.hasTransaction) {
+        throw StateError(
+          'Only records without an original transaction can be removed.',
+        );
+      }
+      // Forget the history only after confirmation. No new money moves.
+      await _database.debtDao.deleteRepaymentsForObligation(obligationId);
+      await _database.debtDao.deleteObligation(obligationId);
+    });
+  }
+
+  @override
   Stream<List<DebtObligation>> watchObligations() => _database.debtDao
       .summaries()
       .watch()

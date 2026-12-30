@@ -195,5 +195,11 @@ Ghi nhận khi có giao dịch thật. Chỉ cần mô tả thao tác và điể
 ## 13. Phản hồi từ thiết bị — Debts and loans
 
 - Đã tái hiện `Bad state: Principal transaction not found` trên SQLite v14 khi một hồ sơ thiếu giao dịch gốc. Truy vấn cũ cũng có thể trả về cùng lỗi khi thiếu ví hoặc danh mục. Chưa xác định nguyên nhân cụ thể trên thiết bị.
-- Ứng dụng hiển thị riêng lý do thiếu liên kết và giữ lịch sử hoàn trả ở chế độ chỉ đọc. Không tạo lại giao dịch gốc, xóa hồ sơ cũ hoặc tính lại số dư. Khi xóa giao dịch gốc chưa có lần hoàn trả, ứng dụng xóa hồ sơ liên quan trong cùng giao dịch SQLite kể cả khi cơ chế xóa tự động bị tắt.
+- Khi vào Debts and loans, ứng dụng dọn hồ sơ thiếu giao dịch gốc và không có lần thanh toán nào. Với hồ sơ thiếu giao dịch gốc nhưng còn lịch sử thanh toán, nút `Delete record` yêu cầu xác nhận trước khi xóa cả hai trong cùng giao dịch SQLite. Việc dọn hồ sơ giữ nguyên số dư và bỏ qua các khoản chỉ thiếu ví hoặc danh mục. Khi xóa giao dịch gốc chưa có lần hoàn trả, ứng dụng xóa hồ sơ liên quan trong cùng giao dịch SQLite kể cả khi cơ chế xóa tự động bị tắt.
 - [Kiểm thử hồi quy](../test/debt_integrity_test.dart) gồm nâng cấp v13 lên v14, kiểm tra số dư và lịch sử, thay đổi số còn lại khi trả nợ, xóa giao dịch gốc và hiển thị đồng thời khoản có lỗi cùng khoản hợp lệ. Không đổi schema.
+
+### Thanh toán và thu hồi
+
+- Tái hiện lỗi `TextEditingController was used after being disposed` khi lưu tiền trong lúc bàn phím đang mở. Thao tác ghi có thể đã hoàn tất trước khi giao diện báo lỗi. Kiểm tra lịch sử trước khi nhập lại.
+- Hộp thoại thêm và sửa dùng chung ô nhập do Flutter quản lý. Khi lưu, nút bị khóa để tránh ghi trùng. Lỗi ghi được hiển thị trong hộp thoại, giữ nguyên số tiền để thử lại.
+- Kiểm thử cả hai chiều tiền, chạm lưu hai lần, hủy sửa, nhập quá số còn lại, thử lại sau lỗi và hoàn tác nếu xóa lịch sử thất bại.

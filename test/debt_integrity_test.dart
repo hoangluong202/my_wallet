@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,10 @@ void main() {
   late Directory temp;
   void open() {
     db = AppDatabase.forTesting(
-      NativeDatabase(File('${temp.path}/fixture.db')),
+      DatabaseConnection(
+        NativeDatabase(File('${temp.path}/fixture.db')),
+        closeStreamsSynchronously: true,
+      ),
     );
     transactions = TransactionRepositoryImpl(db);
     debts = DebtRepositoryImpl(db);
@@ -196,8 +200,154 @@ void main() {
     expect(stream.current, isEmpty);
   });
 
+  Future<void> showDebts(WidgetTester tester) async {
+    await setupDependencies(database: db);
+    addTearDown(() => getIt.reset());
+
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: DebtLoansPage()));
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 100),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 4),
+    );
+  }
+
   testWidgets(
-    'incomplete record shows history without controls alongside an active loan',
+    'opening the page deletes only empty records missing a principal',
+    (tester) async {
+      final orphan = await create('debt');
+      final intact = await create('loan');
+      await db.transactionDao.deleteTransaction('tx-debt');
+      await showDebts(tester);
+      expect(await db.debtDao.getObligation(orphan), isNull);
+      expect((await db.debtDao.getAllObligations()).single.id, intact);
+      expect(find.textContaining('Original transaction missing'), findsNothing);
+      expect(find.text('Record collection'), findsOneWidget);
+      expect((await db.walletDao.getWalletById('cash'))!.balance, 0);
+      await expectLater(debts.deleteOrphan(intact), throwsStateError);
+    },
+  );
+
+  test(
+    'cleanup preserves principals with missing categories or wallets',
+    () async {
+      final id = await create('debt');
+      await db.categoryDao.deleteCategory('debt');
+      await debts.deleteEmptyOrphans();
+      await expectLater(debts.deleteOrphan(id), throwsStateError);
+      await db.walletDao.deleteWallet('cash');
+      await debts.deleteEmptyOrphans();
+      await expectLater(debts.deleteOrphan(id), throwsStateError);
+      expect((await db.debtDao.getAllObligations()).single.id, id);
+    },
+  );
+
+  test('if removing a record fails, history is rolled back', () async {
+    final id = await create('loan');
+    final payment = await debts.addRepayment(
+      obligationId: id,
+      walletId: 'cash',
+      amount: 200,
+      date: date,
+    );
+    await db.transactionDao.deleteTransaction('tx-loan');
+    await db.customStatement('''
+      CREATE TRIGGER block_delete BEFORE DELETE ON debt_obligations
+      BEGIN SELECT RAISE(ABORT, 'fixture error'); END
+    ''');
+    await expectLater(debts.deleteOrphan(id), throwsA(isA<Exception>()));
+    expect((await db.debtDao.getRepayments(id)).single.id, payment);
+    expect((await db.debtDao.getAllObligations()).single.id, id);
+    expect((await db.walletDao.getWalletById('cash'))!.balance, -300);
+  });
+
+  testWidgets(
+    'edit checks the limit, cancel keeps the payment, and saving updates the balance',
+    (tester) async {
+      final id = await create('debt');
+      await debts.addRepayment(
+        obligationId: id,
+        walletId: 'cash',
+        amount: 100,
+        date: date,
+      );
+      await showDebts(tester);
+      await tester.tap(find.byTooltip('Edit repayment'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '501');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter 1 to 500 VND'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Remaining: 400'), findsOneWidget);
+      await tester.tap(find.byTooltip('Edit repayment'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '500');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Remaining: 0'), findsOneWidget);
+      expect(find.text('Record repayment'), findsNothing);
+      expect((await db.debtDao.getRepayments(id)).single.amount, 500);
+      expect((await db.walletDao.getWalletById('cash'))!.balance, 0);
+    },
+  );
+
+  testWidgets('failed payment stays in the dialog and can be retried', (
+    tester,
+  ) async {
+    final id = await create('loan');
+    await showDebts(tester);
+    await tester.tap(find.text('Record collection'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '125');
+    await db.walletDao.setArchived('cash', true);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Active wallet not found'), findsOneWidget);
+    expect(await db.debtDao.getRepayments(id), isEmpty);
+    expect((await db.walletDao.getWalletById('cash'))!.balance, -500);
+    await db.walletDao.setArchived('cash', false);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remaining: 375'), findsOneWidget);
+    expect((await db.debtDao.getRepayments(id)).single.amount, 125);
+  });
+
+  for (final type in ['debt', 'loan']) {
+    testWidgets('save a $type payment with the keyboard open', (tester) async {
+      final id = await create(type);
+      await showDebts(tester);
+      await tester.tap(
+        find.text(type == 'debt' ? 'Record repayment' : 'Record collection'),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '125');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      // A second tap before the next frame must not create a second payment.
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Remaining: 375'), findsOneWidget);
+      expect((await db.debtDao.getRepayments(id)).single.amount, 125);
+      expect(
+        (await db.walletDao.getWalletById('cash'))!.balance,
+        type == 'debt' ? 375 : -375,
+      );
+    });
+  }
+
+  testWidgets(
+    'an incomplete record preserves history until confirmed deletion',
     (tester) async {
       final id = await create('debt');
       await create('loan');
@@ -208,21 +358,9 @@ void main() {
         date: date,
       );
       await db.transactionDao.deleteTransaction('tx-debt');
-      await setupDependencies(database: db);
-      addTearDown(() => getIt.reset());
-
-      tester.view.physicalSize = const Size(360, 740);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const MaterialApp(home: DebtLoansPage()));
-      await tester.pumpAndSettle(
-        const Duration(milliseconds: 100),
-        EnginePhase.sendSemanticsUpdate,
-        const Duration(seconds: 4),
-      );
+      await showDebts(tester);
       expect(
-        find.text('Original transaction missing. This record is read-only.'),
+        find.text('Original transaction missing. Payment history only.'),
         findsOneWidget,
       );
       expect(find.text('125'), findsOneWidget);
@@ -231,8 +369,20 @@ void main() {
       expect(find.text('Record repayment'), findsNothing);
       expect(find.text('Record collection'), findsOneWidget);
       expect(find.text('Remaining: 500'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(Duration.zero);
+      await tester.tap(find.text('Delete record'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect((await db.debtDao.getRepayments(id)).single.amount, 125);
+      await tester.tap(find.text('Delete record'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Original transaction missing'), findsNothing);
+      expect(find.text('Record collection'), findsOneWidget);
+      expect(await db.debtDao.getObligation(id), isNull);
+      expect(await db.debtDao.getRepayments(id), isEmpty);
+      expect((await db.walletDao.getWalletById('cash'))!.balance, -125);
     },
   );
 }

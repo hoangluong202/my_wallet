@@ -7,8 +7,13 @@ class DebtLoansViewModel extends ChangeNotifier {
   DebtLoansViewModel(this._repository);
   final DebtRepository _repository;
 
-  Stream<List<DebtObligation>> get obligations =>
-      _repository.watchObligations();
+  Stream<List<DebtObligation>> loadObligations() async* {
+    await _repository.deleteEmptyOrphans();
+    yield* _repository.watchObligations();
+  }
+
+  Future<void> deleteOrphan(String id) => _repository.deleteOrphan(id);
+
   Stream<List<DebtRepayment>> repayments(String id) =>
       _repository.watchRepayments(id);
 

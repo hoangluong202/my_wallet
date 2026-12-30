@@ -89,6 +89,24 @@ class DebtDao extends DatabaseAccessor<AppDatabase> with _$DebtDaoMixin {
   Future<int> deleteObligation(String id) =>
       (delete(debtObligations)..where((item) => item.id.equals(id))).go();
 
+  // Only remove empty remnants of deleted transactions. A missing wallet
+  // or category does not imply that the transaction itself was deleted.
+  Future<int> deleteEmptyOrphans() {
+    final principals = selectOnly(transactions)..addColumns([transactions.id]);
+    final paid = selectOnly(debtRepayments)
+      ..addColumns([debtRepayments.obligationId]);
+    return (delete(debtObligations)..where(
+          (item) =>
+              item.principalTransactionId.isNotInQuery(principals) &
+              item.id.isNotInQuery(paid),
+        ))
+        .go();
+  }
+
+  Future<int> deleteRepaymentsForObligation(String id) => (delete(
+    debtRepayments,
+  )..where((row) => row.obligationId.equals(id))).go();
+
   Future<int> insertRepayment(DebtRepaymentsCompanion value) =>
       into(debtRepayments).insert(value);
 
