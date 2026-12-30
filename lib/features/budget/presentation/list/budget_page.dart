@@ -63,7 +63,9 @@ class _BudgetPageState extends State<BudgetPage> {
             onMonthTap: _pickMonth,
             onAdd: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const AddBudgetPage()),
+              MaterialPageRoute(
+                builder: (_) => AddBudgetPage(initialStartDate: _selectedMonth),
+              ),
             ),
           ),
 
@@ -101,8 +103,10 @@ class _BudgetPageState extends State<BudgetPage> {
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) =>
-                                    BudgetDetailPage(budgetId: budget.id),
+                                builder: (_) => BudgetDetailPage(
+                                  budgetId: budget.id,
+                                  month: budget.startDate,
+                                ),
                               ),
                             ),
                           ),

@@ -60,8 +60,10 @@ class BudgetViewModel extends ChangeNotifier {
         .map((budgets) => budgets.map(BudgetViewData.fromDomain).toList());
   }
 
-  Stream<BudgetViewData?> watchBudgetById(String id) {
-    return _budgetRepository.watchBudgetById(id).asyncMap((budget) async {
+  Stream<BudgetViewData?> watchBudgetById(String id, {DateTime? month}) {
+    return _budgetRepository.watchBudgetById(id, month: month).asyncMap((
+      budget,
+    ) async {
       if (budget == null) return null;
       final enriched = await _enrichBudgets([budget]);
       return enriched.isNotEmpty ? enriched.first : null;
@@ -82,7 +84,11 @@ class BudgetViewModel extends ChangeNotifier {
           .watchTransactionsByDateRange(budgetStartDate, budgetEndDate)
           .map(
             (txns) => txns
-                .where((t) => categoryIds.contains(t.category.id))
+                .where(
+                  (t) =>
+                      t.category.type == CategoryType.expense &&
+                      categoryIds.contains(t.category.id),
+                )
                 .map(TransactionViewData.fromDomain)
                 .toList(),
           );
@@ -140,6 +146,7 @@ class BudgetViewModel extends ChangeNotifier {
         final spent = transactions
             .where(
               (transaction) =>
+                  transaction.category.type == CategoryType.expense &&
                   categoryIds.contains(transaction.category.id) &&
                   !transaction.transactionDate.isBefore(start) &&
                   !transaction.transactionDate.isAfter(end),

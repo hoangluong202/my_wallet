@@ -13,7 +13,16 @@ class BudgetRevisionDao extends DatabaseAccessor<AppDatabase>
       into(budgetRevisions).insert(value);
 
   Future<int> upsert(BudgetRevisionsCompanion value) =>
-      into(budgetRevisions).insertOnConflictUpdate(value);
+      into(budgetRevisions).insert(
+        value,
+        onConflict: DoUpdate(
+          (_) => BudgetRevisionsCompanion(
+            categoryId: value.categoryId,
+            amount: value.amount,
+          ),
+          target: [budgetRevisions.budgetId, budgetRevisions.effectiveMonth],
+        ),
+      );
 
   Future<List<BudgetRevisionData>> getForBudget(String budgetId) =>
       (select(budgetRevisions)

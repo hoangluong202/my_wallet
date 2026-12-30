@@ -4,12 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_wallet/database/app_database.dart';
 import 'package:my_wallet/features/budget/data/repositories/budget_repository_impl.dart';
 import 'package:my_wallet/features/budget/domain/budget.dart';
+import 'package:my_wallet/features/budget/presentation/viewmodel/budget_viewmodel.dart';
+import 'package:my_wallet/features/categories/data/repositories/categories_repository_impl.dart';
 import 'package:my_wallet/features/categories/domain/category.dart';
+import 'package:my_wallet/features/transactions/data/repositories/transaction_repository_impl.dart';
+import 'package:my_wallet/features/transactions/presentation/form/transaction_payload.dart';
 
 void main() {
   late AppDatabase database;
   late BudgetRepositoryImpl repository;
-  final createdAt = DateTime(2026, 11, 1);
+  final now = DateTime.now();
+  final current = DateTime(now.year, now.month);
+  final previous = DateTime(now.year, now.month - 1);
+  final next = DateTime(now.year, now.month + 1);
+  final createdAt = previous;
 
   setUp(() {
     database = AppDatabase.forTesting(NativeDatabase.memory());
@@ -36,8 +44,8 @@ void main() {
     id: id,
     categoryId: categoryId,
     estimatedAmount: amount,
-    startDate: DateTime(2026, 11, 1),
-    endDate: DateTime(2026, 11, 30),
+    startDate: previous,
+    endDate: DateTime(now.year, now.month, 0),
     createdAt: createdAt,
     updatedAt: createdAt,
   );
@@ -50,19 +58,19 @@ void main() {
       await repository.updateBudget(budget('food-budget', 'food', 700));
 
       expect(
-        (await repository.watchBudgetsForMonth(DateTime(2026, 11)).first)
+        (await repository.watchBudgetsForMonth(previous).first)
             .single
             .estimatedAmount,
         500,
       );
       expect(
-        (await repository.watchBudgetsForMonth(DateTime(2026, 12)).first)
+        (await repository.watchBudgetsForMonth(current).first)
             .single
             .estimatedAmount,
         700,
       );
       expect(
-        (await repository.watchBudgetsForMonth(DateTime(2027, 1)).first)
+        (await repository.watchBudgetsForMonth(next).first)
             .single
             .estimatedAmount,
         700,
@@ -80,6 +88,154 @@ void main() {
       await expectLater(
         repository.addBudget(budget('child-budget', 'child', 250)),
         throwsA(isA<StateError>()),
+      );
+    },
+  );
+
+  test(
+    'editing in the start month updates one revision, including repeated edits',
+    () async {
+      await addCategory('food');
+      final initial = budget('monthly', 'food', 500).copyWith(
+        startDate: current,
+        endDate: DateTime(now.year, now.month + 1, 0),
+      );
+      await repository.addBudget(initial);
+      await repository.updateBudget(initial.copyWith(estimatedAmount: 600));
+      await repository.updateBudget(initial.copyWith(estimatedAmount: 750));
+      expect(await repository.watchBudgetsForMonth(previous).first, isEmpty);
+      expect(
+        (await database.budgetRevisionDao.getForBudget(
+          'monthly',
+        )).single.amount,
+        750,
+      );
+      expect(
+        (await repository.watchBudgetById('monthly', month: next).first)
+            ?.estimatedAmount,
+        750,
+      );
+    },
+  );
+
+  test(
+    'budget detail and overlap checks use the category effective in each month',
+    () async {
+      await addCategory('food');
+      await addCategory('lunch', parentId: 'food');
+      await addCategory('travel');
+      await repository.addBudget(budget('monthly', 'food', 500));
+      await repository.updateBudget(budget('monthly', 'travel', 700));
+      final old = await repository
+          .watchBudgetById('monthly', month: previous)
+          .first;
+      expect(old?.category?.id, 'food');
+      expect(old?.estimatedAmount, 500);
+      expect(
+        (await repository.watchBudgetById('monthly').first)?.category?.id,
+        'travel',
+      );
+      final lunch = budget('child', 'lunch', 250);
+      await expectLater(repository.addBudget(lunch), throwsStateError);
+      await repository.addBudget(
+        lunch.copyWith(
+          startDate: current,
+          endDate: DateTime(now.year, now.month + 1, 0),
+        ),
+      );
+      expect(
+        (await repository.watchBudgetsForMonth(next).first).map(
+          (b) => b.categoryId,
+        ),
+        unorderedEquals(['lunch', 'travel']),
+      );
+    },
+  );
+
+  test('a future schedule cannot overlap a new recurring budget', () async {
+    await addCategory('food');
+    await addCategory('lunch', parentId: 'food');
+    await repository.addBudget(
+      budget('child', 'lunch', 100).copyWith(
+        startDate: next,
+        endDate: DateTime(next.year, next.month + 1, 0),
+      ),
+    );
+    await expectLater(
+      repository.addBudget(budget('parent', 'food', 500)),
+      throwsStateError,
+    );
+    await expectLater(
+      repository.addBudget(budget('duplicate', 'lunch', 200)),
+      throwsStateError,
+    );
+    expect(await repository.watchBudgetsForMonth(current).first, isEmpty);
+  });
+
+  test(
+    'a recurring parent budget counts direct and child expenses once and allows overspending',
+    () async {
+      await addCategory('food');
+      await addCategory('lunch', parentId: 'food');
+      await database.categoryDao.insertCategory(
+        CategoriesCompanion.insert(
+          id: 'loan',
+          name: 'Loan',
+          iconCode: 1,
+          type: CategoryType.loan.name,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await database.walletDao.insertWallet(
+        WalletsCompanion.insert(
+          id: 'cash',
+          name: 'Cash',
+          iconCode: 1,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await repository.addBudget(budget('monthly', 'food', 1000000));
+      final transactions = TransactionRepositoryImpl(database);
+      final model = BudgetViewModel(
+        repository,
+        CategoriesRepositoryImpl(database),
+        transactions,
+      );
+      addTearDown(model.dispose);
+
+      Future<void> record(String category, int amount, DateTime date) async {
+        await transactions.createTransaction(
+          TransactionPayload(
+            id: 'tx-$category-$amount',
+            categoryId: category,
+            walletId: 'cash',
+            amount: amount,
+            transactionDate: date,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+      }
+
+      await record('lunch', 10000, previous);
+      await record('food', 500000, current);
+      await record('loan', 750000, current);
+      await record('lunch', 600000, next.subtract(const Duration(seconds: 1)));
+
+      final summary = (await model.watchAllBudgets(current).first).single;
+      expect(summary.spentAmount, 1100000);
+      expect(summary.isOverBudget, isTrue);
+      expect(summary.remainingAmount, -100000);
+      final entries = await model.watchBudgetTransactions(summary).first;
+      expect(
+        entries.map((entry) => entry.amount),
+        unorderedEquals([500000, 600000]),
+      );
+      expect(
+        (await model.watchAllBudgets(previous).first).single.spentAmount,
+        10000,
       );
     },
   );

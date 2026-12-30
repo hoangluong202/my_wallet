@@ -33,18 +33,25 @@ class DateSection extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.calendar_month,
-                  color: Colors.blue.shade700,
-                  size: 19,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  DateFormat('dd/MM/yyyy').format(selectedDate),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                if (!showLabel) ...[
+                  Icon(
+                    Icons.calendar_month,
                     color: Colors.blue.shade700,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      DateFormat('dd/MM/yyyy').format(selectedDate),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.blue.shade700,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),

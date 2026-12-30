@@ -10,6 +10,7 @@ class NoteSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
+      minLines: 1,
       maxLines: 3,
       decoration: InputDecoration(
         hintText: 'Add a note (optional)',

@@ -30,6 +30,11 @@ class CategoriesViewModel extends ChangeNotifier {
     return null;
   }
 
+  Future<List<CategoryViewData>> get loadCategories async {
+    final categories = await _repository.getCategories();
+    return categories.map(CategoryViewData.fromDomain).toList();
+  }
+
   Stream<List<CategoryViewData>> get categoriesStream =>
       _repository.watchCategories().map(
         (categories) => categories

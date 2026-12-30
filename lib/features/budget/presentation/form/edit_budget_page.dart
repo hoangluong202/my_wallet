@@ -16,7 +16,6 @@ class EditBudgetPage extends StatelessWidget {
       initialCategoryId: budget.categoryId,
       initialEstimatedAmount: budget.estimatedAmount,
       initialStartDate: budget.startDate,
-      initialEndDate: budget.endDate,
     );
   }
 }

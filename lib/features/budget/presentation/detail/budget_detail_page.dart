@@ -12,8 +12,9 @@ import '../viewmodel/budget_viewmodel.dart';
 
 class BudgetDetailPage extends StatefulWidget {
   final String budgetId;
+  final DateTime? month;
 
-  const BudgetDetailPage({super.key, required this.budgetId});
+  const BudgetDetailPage({super.key, required this.budgetId, this.month});
 
   @override
   State<BudgetDetailPage> createState() => _BudgetDetailPageState();
@@ -28,11 +29,33 @@ class _BudgetDetailPageState extends State<BudgetDetailPage> {
     _viewModel = GetIt.instance<BudgetViewModel>();
   }
 
+  Future<void> _editBudget(BudgetViewData budget) async {
+    // A historical category or amount must not overwrite a newer revision.
+    final now = DateTime.now();
+    if (budget.startDate.isBefore(DateTime(now.year, now.month))) {
+      try {
+        final current = await _viewModel.watchBudgetById(budget.id).first;
+        if (current == null) throw StateError('Budget not found');
+        budget = current;
+      } catch (_) {
+        if (mounted) {
+          context.showErrorMessage('Could not load the current budget.');
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => EditBudgetPage(budget: budget)),
+    );
+  }
+
   Future<void> _confirmDelete(BudgetViewData budget) async {
     final confirmed = await context.showConfirmDialog(
       title: 'Delete Budget',
       content:
-          'Delete the budget for "${budget.categoryName}"? This cannot be undone.',
+          'Delete the budget and its history for "${budget.categoryName}"? This cannot be undone.',
       confirmText: 'Delete',
       isDangerous: true,
       icon: Icons.delete_outline,
@@ -59,7 +82,7 @@ class _BudgetDetailPageState extends State<BudgetDetailPage> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<BudgetViewData?>(
-      stream: _viewModel.watchBudgetById(widget.budgetId),
+      stream: _viewModel.watchBudgetById(widget.budgetId, month: widget.month),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
@@ -97,12 +120,7 @@ class _BudgetDetailPageState extends State<BudgetDetailPage> {
             DetailHeader(
               title: 'Budget Detail',
               onBack: () => Navigator.pop(context),
-              onEdit: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => EditBudgetPage(budget: budget),
-                ),
-              ),
+              onEdit: () => _editBudget(budget),
               onDelete: () => _confirmDelete(budget),
             ),
 
@@ -169,7 +187,7 @@ class _ProgressCard extends StatelessWidget {
         border: Border.all(color: Colors.grey.shade200),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -183,7 +201,7 @@ class _ProgressCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: budget.categoryColor.withOpacity(0.12),
+                  color: budget.categoryColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
@@ -396,7 +414,7 @@ class _InfoCard extends StatelessWidget {
         border: Border.all(color: Colors.grey.shade200),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),

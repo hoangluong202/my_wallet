@@ -4,6 +4,16 @@
 **Nguồn:** `AGENTS.md`, `docs/PROJECT_CONTEXT.md`, `docs/BUSINESS_RULES.md`, source ứng dụng, Drift schema/migrations, tests hiện có và cấu hình liên quan.
 **Phạm vi:** Chỉ đọc và phân tích. Không sửa application code, database hoặc dependencies; không chạy tests/build. Không đọc file cấu hình Firebase có thể chứa thông tin nhạy cảm.
 
+## Cập nhật sau triển khai ngày 2026-12-30
+
+Các phần đánh số bên dưới là bản phân tích trước triển khai. Xem [tiến độ và kịch bản dùng thử](IMPLEMENTATION_PLAN.md) cho trạng thái hiện tại.
+
+| Mục | Kết quả |
+|---|---|
+| GAP-TRAN-002 | Đã ưu tiên loại và số tiền, chặn lưu thiếu trường hoặc dùng sai danh mục. Còn chờ trải nghiệm thực tế để quyết định cách điền sẵn. |
+| GAP-BUDGET-001 | Đã khôi phục lặp tháng và kiểm tra lịch sử mức, lịch sử danh mục, sửa nhiều lần trong tháng, hiển thị chi tiết theo tháng. |
+| GAP-BUDGET-002 | Đã kiểm tra chồng lấn khi tạo và sửa. Tổng chi ngân sách cha chỉ tính expense trực tiếp và thuộc danh mục con. |
+
 ## 1. Executive Summary
 
 Sản phẩm thử nghiệm đã xác nhận là nhật ký tài chính cá nhân cho chủ dự án, lưu dữ liệu cục bộ và hoạt động offline. Authentication, cloud sync, backup/restore, export và savings goals chưa thuộc yêu cầu giai đoạn hiện tại; việc chưa có các chức năng này không được xem là gap. Source khởi tạo Firebase và có Google sign-in, trái với phạm vi không yêu cầu đăng nhập.

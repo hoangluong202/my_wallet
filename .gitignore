@@ -45,6 +45,8 @@ app.*.map.json
 /android/app/release
 
 *.g.dart
+# Keep the Drift DAO parts alongside the tracked app_database.g.dart.
+!lib/database/daos/*.g.dart
 md
 
 /android/app/src/main/res/

@@ -11,7 +11,8 @@ class AmountSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
-      autofocus: false,
+      autofocus: controller.text.isEmpty,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       keyboardType: TextInputType.number,
       inputFormatters: [ThousandSeparatorInputFormatter()],
       style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),

@@ -17,14 +17,12 @@ class AddBudgetPage extends StatefulWidget {
     this.initialCategoryId,
     this.initialEstimatedAmount,
     this.initialStartDate,
-    this.initialEndDate,
   });
 
   final String? budgetId;
   final String? initialCategoryId;
   final int? initialEstimatedAmount;
   final DateTime? initialStartDate;
-  final DateTime? initialEndDate;
 
   bool get isEditMode => budgetId != null;
 
@@ -51,16 +49,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
             : CurrencyFormatter.formatVND(widget.initialEstimatedAmount!),
       ),
     ];
-    if (widget.isEditMode) {
-      _startDate = DateUtils.dateOnly(
-        widget.initialStartDate ?? DateTime.now(),
-      );
-      _endDate = DateUtils.dateOnly(
-        widget.initialEndDate ?? DateTime.now().add(const Duration(days: 30)),
-      );
-    } else {
-      _setMonth(DateTime.now());
-    }
+    _setMonth(widget.initialStartDate ?? DateTime.now());
   }
 
   @override
@@ -98,11 +87,6 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    if (!_endDate.isAfter(_startDate)) {
-      context.showErrorMessage('End date must be after start date');
-      return;
-    }
-
     final categoryIds = _items.map((item) => item.categoryId!).toList();
     if (categoryIds.toSet().length != categoryIds.length) {
       context.showErrorMessage('Each category can only have one budget');
@@ -147,26 +131,6 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
     );
   }
 
-  Future<void> _pickStartDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _startDate,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-    );
-    if (picked != null) setState(() => _startDate = picked);
-  }
-
-  Future<void> _pickEndDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _endDate.isAfter(_startDate) ? _endDate : _startDate,
-      firstDate: _startDate,
-      lastDate: DateTime(2100),
-    );
-    if (picked != null) setState(() => _endDate = picked);
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Theme.of(context).colorScheme.surface,
@@ -184,7 +148,6 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
               viewModel: _viewModel,
               items: _items,
               startDate: _startDate,
-              endDate: _endDate,
               isEditMode: widget.isEditMode,
               onItemChanged: () => setState(() {}),
               onAddItem: _addItem,
@@ -192,8 +155,6 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
               onPreviousMonth: () => _changeMonth(-1),
               onNextMonth: () => _changeMonth(1),
               onPickMonth: _pickMonth,
-              onStartDateTap: _pickStartDate,
-              onEndDateTap: _pickEndDate,
               onSubmit: _submit,
             ),
           ),

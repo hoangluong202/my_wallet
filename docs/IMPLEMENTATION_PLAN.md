@@ -1,7 +1,7 @@
 # Kế hoạch chuẩn bị triển khai — My Wallet
 
-**Trạng thái:** Lát cắt triển khai đầu tiên đã hoàn tất; tài liệu ghi nhận phạm vi và các mục còn cần trial/review.
-**Ngày rà soát:** 2026-12-21.
+**Trạng thái hiện tại** — Đang ở pha 7. Form nhập nhanh đã sẵn sàng để dùng thử. Quyết định điền sẵn ví và danh mục còn chờ phản hồi thực tế. Xem mục 12.
+**Ngày rà soát** — 2026-12-30.
 **Căn cứ:** `AGENTS.md`, `docs/PROJECT_CONTEXT.md`, `docs/BUSINESS_RULES.md`, `docs/GAP_ANALYSIS.md`, mã nguồn và test hiện có.
 **Ranh giới phân tích ban đầu:** chỉ rà soát tài liệu/source. Phạm vi sau đó được mở sang implementation trong phiên hiện tại.
 
@@ -112,8 +112,8 @@ Mục 1–5 cần product/design decision trước khi code các use case tươn
 - [ ] Tất cả balance updates đúng, atomic, và hỗ trợ giá trị âm.
 - [ ] Archive giữ lịch sử; hard-delete obey điều kiện đã chốt.
 - [ ] Debt/loan/repayment và adjustment không làm sai income, expense, budget hoặc dashboard.
-- [ ] Category hierarchy và parent budget roll-up không double count.
-- [ ] Budget tháng giữ đúng lịch sử và over-budget không chặn transaction.
+- [x] Biểu đồ và ngân sách cha tính mỗi giao dịch trực tiếp hoặc thuộc danh mục con một lần.
+- [x] Ngân sách tháng giữ lịch sử và cho phép lưu giao dịch vượt mức.
 - [ ] Migration tests chứng minh dữ liệu hiện có được bảo toàn qua các version còn hỗ trợ.
 - [ ] Tests bao phủ repository/use-case logic, widget behavior trọng yếu và migration; validation commands được chọn theo từng PR/lát cắt.
 - [ ] Tài liệu BR/GAP được cập nhật cùng thay đổi, xóa trạng thái Open/Unverified khi đã có bằng chứng.
@@ -157,11 +157,37 @@ Có thể bắt đầu code sau khi người review đồng ý thứ tự pha v�
 - Dashboard category chart tổng hợp child vào parent; khi mở danh sách, giao dịch trực tiếp trên parent được tách khỏi từng nhóm child.
 - Adjustment history lưu và hiển thị ghi chú tùy chọn; repository test xác nhận ghi chú được lưu và đọc lại.
 - Migration test kiểm tra upgrade schema v10 qua v14, giữ wallet/transaction và seed budget revision cho dữ liệu cũ; test 13→14 cũng được giữ.
-- Widget test xác nhận auth-free cold start tới main shell và startup skeleton không tràn ở viewport điện thoại; chưa có widget test riêng cho picker archived wallets.
+- Widget test xác nhận auth-free cold start tới main shell và startup skeleton không tràn ở viewport điện thoại; kiểm thử chọn ví đã lưu trữ được bổ sung ở pha 7.
 - Quick-entry defaults vẫn chờ trial thực tế; không tự chọn ví/category mặc định trước khi có feedback.
 
-### Validation hiện tại
+### Validation của lần triển khai đầu tiên
 
 - `flutter analyze`: không có lỗi compile; còn lint/info warnings chủ yếu là các vấn đề đã có trong source (deprecated `withOpacity`, style và override).
 - `flutter test`: toàn bộ tests hiện có và tests mới passed với `LD_LIBRARY_PATH` trỏ tới SQLite library của môi trường.
 - Codegen Drift chạy sau thay đổi schema.
+
+## 12. Tiến độ ngày 2026-12-30
+
+### Rà soát các pha trước
+
+- Pha 0–5 đã có các luồng chính và kiểm thử hồi quy. Các ô chưa đánh dấu ở mục 8 vẫn cần bằng chứng riêng, đặc biệt là khởi động lại trên thiết bị với dữ liệu có sẵn.
+- Pha 6 có một lỗi hồi quy trong 18 kiểm thử ban đầu. Điều kiện lọc theo tháng kết thúc trong `b1a68af` làm ngân sách biến mất sau tháng đầu. Theo BR-BUDGET-001, ứng dụng dùng mức và danh mục có hiệu lực trong tháng đang xem. Sửa nhiều lần trong cùng tháng chỉ cập nhật một phiên bản. Không thay đổi schema v14.
+- Danh sách và chi tiết dùng cùng tháng. Khi sửa từ lịch sử, form tải mức đang có hiệu lực. Kiểm thử bao phủ chồng lấn giữa các kỳ, khoản chi cuối tháng, tổng chi cha/con, khoản cho vay và chi vượt mức.
+
+### Pha 7 — Nhập nhanh
+
+Form mở ở loại Expense và tập trung vào số tiền. Ví và danh mục để trống. Khi đổi loại, form bỏ danh mục không phù hợp và giữ các trường còn lại. Nếu chưa có lựa chọn, có thể tạo ví hoặc danh mục rồi tiếp tục bản nháp. Ví đã lưu trữ không xuất hiện trong danh sách chọn.
+
+**Kết quả kỹ thuật** — 27/27 kiểm thử đạt với Flutter 3.35.7 và SQLite cục bộ. `flutter analyze --no-pub --no-fatal-infos` còn 44 thông tin lint, không có lỗi hay cảnh báo. Các kiểm thử mới nằm ở [form giao dịch](../test/add_transaction_page_test.dart), [form ngân sách](../test/budget_form_test.dart) và [lịch sử ngân sách](../test/budget_repository_history_test.dart).
+
+### Dùng thử cá nhân
+
+Ghi nhận khi có giao dịch thật. Chỉ cần mô tả thao tác và điểm vướng, không cần ghi số tiền, tên ví hay nội dung giao dịch.
+
+| Tình huống | Điều cần quan sát | Phản hồi thực tế |
+|---|---|---|
+| Nhập nhiều khoản chi liên tiếp | Ví hoặc danh mục nào phải chọn lại nhiều lần? | Chưa có |
+| Đổi từ chi sang thu hoặc vay | Có nhận ra cần chọn lại danh mục và giữ được các trường khác không? | Chưa có |
+| Chọn ví khác, nhập ngày cũ hoặc thêm ghi chú | Bàn phím hay số lần cuộn có gây chậm không? | Chưa có |
+
+**Điều kiện kết thúc pha 7** — Đối chiếu phản hồi với rủi ro ghi nhầm, quyết định riêng cho ví và danh mục rồi cập nhật BR-TRANSACTION-001 nếu thay đổi. Chưa áp dụng quy tắc chọn mục đầu tiên hoặc gần dùng nhất.

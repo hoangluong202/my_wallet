@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import '../viewmodel/transactions_viewmodel.dart';
 import '../../../categories/presentation/list/categories_viewmodel.dart';
 import '../../../wallets/presentation/list/wallets_viewmodel.dart';
@@ -16,7 +15,6 @@ class AddTransactionController {
   TransactionFormState _formState;
   List<CategoryViewData> _allCategories = [];
   List<WalletViewData> _allWallets = [];
-  bool _isLoading = false;
   bool _isSubmitting = false;
 
   AddTransactionController({
@@ -32,7 +30,6 @@ class AddTransactionController {
   TransactionFormState get formState => _formState;
   List<CategoryViewData> get allCategories => _allCategories;
   List<WalletViewData> get allWallets => _allWallets;
-  bool get isLoading => _isLoading;
   bool get isSubmitting => _isSubmitting;
 
   List<CategoryViewData> get filteredCategories {
@@ -49,46 +46,15 @@ class AddTransactionController {
 
   // Initialize data
   Future<void> loadInitialData() async {
-    _isLoading = true;
+    final (categories, wallets) = await (
+      _categoriesViewModel.loadCategories,
+      _walletsViewModel.loadWallets,
+    ).wait;
 
-    try {
-      // Load data in parallel for better performance
-      final results = await Future.wait([
-        _categoriesViewModel.categoriesStream.first,
-        _walletsViewModel.walletsStream.first,
-      ]);
-
-      _allCategories = (results[0] as List<CategoryViewData>)
-        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-
-      _allWallets =
-          (results[1] as List<WalletViewData>)
-              .where((wallet) => !wallet.isArchived)
-              .toList()
-            ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-
-      // Set default selections if data exists
-      if (_allCategories.isNotEmpty && _allWallets.isNotEmpty) {
-        final firstCategory = _allCategories
-            .where((c) => c.type == _formState.selectedType)
-            .firstOrNull;
-
-        _formState = _formState.copyWith(
-          selectedCategoryId: firstCategory?.id,
-          selectedWalletId: _allWallets.first.id,
-        );
-      }
-    } catch (e) {
-      debugPrint('Error loading initial data: $e');
-      rethrow;
-    } finally {
-      _isLoading = false;
-    }
-  }
-
-  // Update form state
-  void updateFormState(TransactionFormState newState) {
-    _formState = newState;
+    _allCategories = categories.toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    _allWallets = wallets.where((wallet) => !wallet.isArchived).toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
   }
 
   void updateAmount(String amount) {
@@ -112,23 +78,20 @@ class AddTransactionController {
   }
 
   void updateTransactionType(CategoryType type) {
-    final firstCategory = _allCategories
-        .where((c) => c.type == type)
-        .firstOrNull;
-    _formState = _formState.copyWith(
-      selectedType: type,
-      selectedCategoryId: firstCategory?.id,
-    );
+    _formState = _formState.copyWith(selectedType: type);
   }
 
-  // Validation
+  bool get hasValidCategory => filteredCategories.any(
+    (category) => category.id == _formState.selectedCategoryId,
+  );
+
   bool validateForm() {
-    return _formState.isValid;
+    return _formState.isValid && hasValidCategory && selectedWallet != null;
   }
 
   // Submit transaction
   Future<void> submitTransaction() async {
-    if (!_formState.isValid) {
+    if (!validateForm()) {
       throw Exception('Form is not valid');
     }
 
@@ -137,16 +100,13 @@ class AddTransactionController {
     try {
       final transaction = TransactionPayload.fromFormState(_formState);
       await _transactionViewModel.addTransaction(transaction);
-    } catch (e) {
-      debugPrint('Error submitting transaction: $e');
-      rethrow;
     } finally {
       _isSubmitting = false;
     }
   }
 
-  // Dispose
   void dispose() {
-    // Clean up if needed
+    _categoriesViewModel.dispose();
+    _walletsViewModel.dispose();
   }
 }

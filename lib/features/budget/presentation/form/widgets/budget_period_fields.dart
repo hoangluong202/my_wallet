@@ -41,8 +41,7 @@ class _MonthCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${DateFormatter.formatDate(month)} - '
-                    '${DateFormatter.formatDate(DateTime(month.year, month.month + 1, 0))}',
+                    'Repeats monthly',
                     style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                   ),
                 ],
@@ -54,57 +53,6 @@ class _MonthCard extends StatelessWidget {
           visualDensity: VisualDensity.compact,
           onPressed: onNext,
           icon: const Icon(Icons.chevron_right),
-        ),
-      ],
-    ),
-  );
-}
-
-class _DateRangeCard extends StatelessWidget {
-  const _DateRangeCard({
-    required this.startDate,
-    required this.endDate,
-    required this.onStartDateTap,
-    required this.onEndDateTap,
-  });
-
-  final DateTime startDate;
-  final DateTime endDate;
-  final VoidCallback onStartDateTap;
-  final VoidCallback onEndDateTap;
-
-  @override
-  Widget build(BuildContext context) => _FormCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _CardLabel(Icons.date_range_outlined, 'Date Range'),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _DateField(
-                label: 'Start',
-                date: startDate,
-                onTap: onStartDateTap,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Icon(
-                Icons.arrow_forward,
-                size: 16,
-                color: Colors.grey.shade400,
-              ),
-            ),
-            Expanded(
-              child: _DateField(
-                label: 'End',
-                date: endDate,
-                onTap: onEndDateTap,
-              ),
-            ),
-          ],
         ),
       ],
     ),

@@ -51,66 +51,58 @@ class BudgetRepositoryImpl implements BudgetRepository {
     final categoryMap = await _getCategoryMap();
     final result = <Budget>[];
     for (final item in data) {
-      // A budget belongs only to the month containing both its start and end
-      // dates. Do not carry it into later months through its revisions.
-      if (_monthStart(item.startDate) != target ||
-          _monthStart(item.endDate) != target) {
-        continue;
-      }
+      if (_monthStart(item.startDate).isAfter(target)) continue;
       final revisions = await _database.budgetRevisionDao.getForBudget(item.id);
-      final effective =
-          revisions
-              .where(
-                (revision) =>
-                    !_monthStart(revision.effectiveMonth).isAfter(target),
-              )
-              .toList()
-            ..sort((a, b) => a.effectiveMonth.compareTo(b.effectiveMonth));
-      if (effective.isEmpty) continue;
-      final resolved = BudgetModel.toEntity(
-        item,
-        category: categoryMap[item.categoryId],
-      );
+      final effective = revisions
+          .where(
+            (revision) => !_monthStart(revision.effectiveMonth).isAfter(target),
+          )
+          .lastOrNull;
+      if (effective == null) continue;
       result.add(
-        resolved.copyWith(
-          categoryId: effective.last.categoryId,
-          estimatedAmount: effective.last.amount,
+        BudgetModel.toEntity(
+          item,
+          category: categoryMap[effective.categoryId],
+        ).copyWith(
+          categoryId: effective.categoryId,
+          estimatedAmount: effective.amount,
           startDate: target,
           endDate: _monthEnd(target),
-          category: categoryMap[effective.last.categoryId],
         ),
       );
     }
     return result;
   }
 
-  Future<void> _validateBudget(Budget candidate, {String? excludingId}) async {
+  Future<void> _validateBudget(Budget candidate, {DateTime? editMonth}) async {
     final categories = await _getCategoryMap();
     final category = categories[candidate.categoryId];
     if (category == null || category.type != CategoryType.expense) {
       throw StateError('Budgets can only be assigned to expense categories');
     }
 
-    final existingData = await _database.budgetDao.getAllBudgets();
-    final latestStart = existingData
-        .map((item) => _monthStart(item.startDate))
-        .fold(
-          _monthStart(candidate.startDate),
-          (latest, date) => date.isAfter(latest) ? date : latest,
-        );
-    final existing = await _resolveBudgetsForMonth(existingData, latestStart);
+    final start = editMonth ?? _monthStart(candidate.startDate);
+    final existing = await _database.budgetDao.getAllBudgets();
     for (final item in existing) {
-      if (item.id == excludingId ||
-          !_parentChildOverlap(
-            item.categoryId,
-            candidate.categoryId,
-            categories,
-          )) {
-        continue;
+      if (editMonth != null && item.id == candidate.id) continue;
+      final revisions = await _database.budgetRevisionDao.getForBudget(item.id);
+      // A revision applies until the next one. Check the active revision
+      // and every later one, including schedules that start in the future.
+      for (var i = 0; i < revisions.length; i++) {
+        if (i + 1 < revisions.length &&
+            !_monthStart(revisions[i + 1].effectiveMonth).isAfter(start)) {
+          continue;
+        }
+        final categoryId = revisions[i].categoryId;
+        if (categoryId == candidate.categoryId) {
+          throw StateError('Each category can only have one budget per month');
+        }
+        if (_parentChildOverlap(categoryId, candidate.categoryId, categories)) {
+          throw StateError(
+            'A parent and child category cannot both have budgets in the same month',
+          );
+        }
       }
-      throw StateError(
-        'A parent and child category cannot both have budgets in the same month',
-      );
     }
   }
 
@@ -144,28 +136,14 @@ class BudgetRepositoryImpl implements BudgetRepository {
   }
 
   @override
-  Stream<Budget?> watchBudgetById(String id) {
+  Stream<Budget?> watchBudgetById(String id, {DateTime? month}) {
     return watchBudgetsForMonth(
-      DateTime.now(),
+      month ?? DateTime.now(),
     ).map((budgets) => budgets.where((budget) => budget.id == id).firstOrNull);
   }
 
   @override
-  Future<void> addBudget(Budget budget) async {
-    await _validateBudget(budget);
-    await _database.transaction(() async {
-      await _database.budgetDao.insertBudget(BudgetModel.toCompanion(budget));
-      await _database.budgetRevisionDao.insert(
-        BudgetRevisionsCompanion.insert(
-          id: 'initial-${budget.id}',
-          budgetId: budget.id,
-          categoryId: budget.categoryId,
-          effectiveMonth: _monthStart(budget.startDate),
-          amount: budget.estimatedAmount,
-        ),
-      );
-    });
-  }
+  Future<void> addBudget(Budget budget) => addBudgets([budget]);
 
   @override
   Future<void> addBudgets(List<Budget> budgets) async {
@@ -188,7 +166,6 @@ class BudgetRepositoryImpl implements BudgetRepository {
 
   @override
   Future<void> updateBudget(Budget budget) async {
-    await _validateBudget(budget, excludingId: budget.id);
     await _database.transaction(() async {
       final existing = await _database.budgetDao.getBudgetById(budget.id);
       if (existing == null) throw StateError('Budget not found');
@@ -197,6 +174,7 @@ class BudgetRepositoryImpl implements BudgetRepository {
       final effectiveMonth = startMonth.isAfter(nowMonth)
           ? startMonth
           : nowMonth;
+      await _validateBudget(budget, editMonth: effectiveMonth);
       await _database.budgetRevisionDao.upsert(
         BudgetRevisionsCompanion.insert(
           id: 'revision-${budget.id}-${effectiveMonth.year}-${effectiveMonth.month}',

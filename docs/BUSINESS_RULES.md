@@ -84,7 +84,7 @@
 - **Edge cases:** Ghi chú không bắt buộc; giao dịch có thể nhập với ngày trước khi bắt đầu dùng app.
 - **Acceptance criteria:** Không lưu giao dịch thiếu bốn trường bắt buộc; cho phép lưu giao dịch không có ghi chú và có ngày cũ.
 - **Trạng thái:** Confirmed.
-- **AS-IS/GAP:** Source yêu cầu amount, category và wallet; có ngày và note tùy chọn. Form mặc định expense và chọn danh mục/ví đầu tiên, chưa xác nhận việc điền danh mục/ví gần dùng nhất.
+- **AS-IS/GAP:** Source yêu cầu amount, category và wallet; có ngày và note tùy chọn. Trong pha dùng thử, form mặc định expense, tập trung vào số tiền và yêu cầu chọn ví đang hoạt động cùng danh mục đúng loại. Chính sách điền sẵn còn chờ phản hồi.
 
 ### BR-TRANSACTION-002 — Sửa hoặc xóa giao dịch cập nhật số dư liên quan
 
@@ -172,7 +172,7 @@
 - **Edge cases:** Thay đổi có hiệu lực ngay tháng hiện tại và các tháng sau; tháng trước giữ mức lịch sử.
 - **Acceptance criteria:** Ngân sách tháng 5 tăng từ 500.000đ lên 700.000đ; tháng 5 và các tháng sau dùng 700.000đ, các tháng trước giữ 500.000đ.
 - **Trạng thái:** Confirmed.
-- **AS-IS/GAP:** Source lưu từng kỳ ngày cụ thể; chưa có cơ chế tự lặp hoặc lan thay đổi sang tương lai.
+- **AS-IS/GAP:** Mỗi tháng đọc phiên bản có hiệu lực gần nhất. Sửa nhiều lần trong cùng tháng cập nhật cùng một phiên bản. Ngân sách chưa bắt đầu nhận thay đổi từ tháng đầu tiên.
 
 ### BR-BUDGET-002 — Ngân sách chỉ tính expense; danh mục cha bao gồm con
 
@@ -183,7 +183,7 @@
 - **Edge cases:** Nhiều ngân sách cho các category không có quan hệ cha/con vẫn được phép.
 - **Acceptance criteria:** Expense ở category con tăng mức đã dùng của ngân sách cha; khoản `loan` không tăng ngân sách; từ chối tạo ngân sách con nếu ngân sách cha cùng tháng đang có và ngược lại.
 - **Trạng thái:** Confirmed.
-- **AS-IS/GAP:** Source tính ngân sách cha cùng các category con, nhưng có thể tính `loan` là chi phí và chưa chặn ngân sách cha/con chồng lấn.
+- **AS-IS/GAP:** Ứng dụng chỉ tính expense trực tiếp và thuộc danh mục con. Khi tạo hoặc sửa, ứng dụng kiểm tra trùng danh mục và chồng lấn cha/con từ tháng hiệu lực trở đi.
 
 ### BR-BUDGET-003 — Vượt ngân sách không chặn giao dịch
 

@@ -25,9 +25,12 @@ class TransactionFormState {
     String? amount,
     String? note,
   }) {
+    final type = selectedType ?? this.selectedType;
     return TransactionFormState(
-      selectedType: selectedType ?? this.selectedType,
-      selectedCategoryId: selectedCategoryId ?? this.selectedCategoryId,
+      selectedType: type,
+      selectedCategoryId:
+          selectedCategoryId ??
+          (type == this.selectedType ? this.selectedCategoryId : null),
       selectedWalletId: selectedWalletId ?? this.selectedWalletId,
       selectedDate: selectedDate ?? this.selectedDate,
       amount: amount ?? this.amount,

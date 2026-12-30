@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/utils/currency_formatter.dart';
-import '../../../../../core/utils/date_formatter.dart';
 import '../../../../../core/utils/thousand_separator_input_formatter.dart';
 import '../../../../categories/domain/category.dart';
 import '../../../../categories/presentation/model/category_view_data.dart';
@@ -21,7 +20,6 @@ class BudgetForm extends StatelessWidget {
     required this.viewModel,
     required this.items,
     required this.startDate,
-    required this.endDate,
     required this.isEditMode,
     required this.onItemChanged,
     required this.onAddItem,
@@ -29,8 +27,6 @@ class BudgetForm extends StatelessWidget {
     required this.onPreviousMonth,
     required this.onNextMonth,
     required this.onPickMonth,
-    required this.onStartDateTap,
-    required this.onEndDateTap,
     required this.onSubmit,
     super.key,
   });
@@ -39,7 +35,6 @@ class BudgetForm extends StatelessWidget {
   final BudgetViewModel viewModel;
   final List<BudgetFormItem> items;
   final DateTime startDate;
-  final DateTime endDate;
   final bool isEditMode;
   final VoidCallback onItemChanged;
   final VoidCallback onAddItem;
@@ -47,8 +42,6 @@ class BudgetForm extends StatelessWidget {
   final VoidCallback onPreviousMonth;
   final VoidCallback onNextMonth;
   final VoidCallback onPickMonth;
-  final VoidCallback onStartDateTap;
-  final VoidCallback onEndDateTap;
   final VoidCallback onSubmit;
 
   @override
@@ -60,11 +53,11 @@ class BudgetForm extends StatelessWidget {
         child: Column(
           children: [
             if (isEditMode)
-              _DateRangeCard(
-                startDate: startDate,
-                endDate: endDate,
-                onStartDateTap: onStartDateTap,
-                onEndDateTap: onEndDateTap,
+              const _FormCard(
+                child: Text(
+                  'Changes apply from this month onward. '
+                  'If the budget starts later, changes apply from its first month.',
+                ),
               )
             else
               _MonthCard(

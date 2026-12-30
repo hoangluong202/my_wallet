@@ -7,6 +7,8 @@ import '../viewmodel/transactions_viewmodel.dart';
 import '../../../categories/presentation/list/categories_viewmodel.dart';
 import '../../../wallets/presentation/list/wallets_viewmodel.dart';
 import '../../../categories/domain/category.dart';
+import '../../../categories/presentation/form/add_category_page.dart';
+import '../../../wallets/presentation/form/wallet_form_page.dart';
 import '../controllers/add_transaction_controller.dart';
 import '../widgets/transaction_type_selector.dart';
 import '../widgets/amount_section.dart';
@@ -30,7 +32,9 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   late TextEditingController _amountController;
   late TextEditingController _noteController;
 
-  late AddTransactionController _controller;
+  late final AddTransactionController _controller;
+  late Future<void> _options;
+  bool _showErrors = false;
 
   @override
   void initState() {
@@ -45,16 +49,21 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       walletsViewModel: getIt<WalletsViewModel>(),
     );
 
-    _loadInitialData();
+    _options = _controller.loadInitialData();
   }
 
-  Future<void> _loadInitialData() async {
-    try {
-      await _controller.loadInitialData();
-      setState(() {});
-    } catch (e) {
-      debugPrint('Error loading initial data: $e');
-    }
+  void _reloadOptions() {
+    setState(() {
+      _options = _controller.loadInitialData();
+    });
+  }
+
+  Future<void> _createOption(Widget page) async {
+    final created = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => page),
+    );
+    if (mounted && created == true) _reloadOptions();
   }
 
   @override
@@ -75,9 +84,32 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
           children: [
             _buildHeader(),
             Expanded(
-              child: _controller.isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _buildForm(),
+              child: FutureBuilder<void>(
+                future: _options,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Could not load categories and wallets.'),
+                          TextButton(
+                            onPressed: _reloadOptions,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  return AbsorbPointer(
+                    absorbing: _controller.isSubmitting,
+                    child: _buildForm(),
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -94,6 +126,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
 
   Widget _buildForm() {
     return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.symmetric(
         horizontal: FormConstants.formHorizontalPadding,
         vertical: FormConstants.formVerticalPadding,
@@ -129,7 +162,9 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
         borderRadius: BorderRadius.circular(FormConstants.cardBorderRadius),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(FormConstants.cardShadowOpacity),
+            color: Colors.black.withValues(
+              alpha: FormConstants.cardShadowOpacity,
+            ),
             blurRadius: FormConstants.cardShadowBlurRadius,
             offset: const Offset(0, FormConstants.cardElevation),
           ),
@@ -137,10 +172,10 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       ),
       child: Column(
         children: [
-          _buildCategorySection(),
+          _buildAmountSection(),
           _buildDivider(),
 
-          _buildAmountSection(),
+          _buildCategorySection(),
           _buildDivider(),
 
           _buildWalletSection(),
@@ -159,15 +194,47 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     return Divider(height: 1, color: Colors.grey.shade200);
   }
 
-  Widget _buildCategorySection() {
+  Widget _buildPicker({required Widget child, required String? error}) {
     return Padding(
       padding: const EdgeInsets.all(16),
-      child: CategorySelector(
-        categories: _controller.filteredCategories,
-        selectedId: _controller.formState.selectedCategoryId,
-        onSelected: _onCategorySelected,
-        showLabel: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          child,
+          if (_showErrors && error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                error,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildCategorySection() {
+    final categories = _controller.filteredCategories;
+    final state = _controller.formState;
+    return _buildPicker(
+      error: _controller.hasValidCategory
+          ? null
+          : 'Choose a category to continue.',
+      child: categories.isEmpty
+          ? OutlinedButton.icon(
+              onPressed: () => _createOption(
+                AddCategoryPage(preselectedType: state.selectedType),
+              ),
+              icon: const Icon(Icons.add),
+              label: Text('Add ${state.selectedType.name} category'),
+            )
+          : CategorySelector(
+              categories: categories,
+              selectedId: state.selectedCategoryId,
+              onSelected: _onCategorySelected,
+              showLabel: true,
+            ),
     );
   }
 
@@ -186,7 +253,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
 
   Widget _buildSubmitButton() {
     return SubmitButton(
-      onPressed: _submitForm,
+      onPressed: _controller.isSubmitting ? null : _submitForm,
       label: _controller.isSubmitting
           ? FormConstants.savingButtonLabel
           : FormConstants.saveButtonLabel,
@@ -194,14 +261,22 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   }
 
   Widget _buildWalletSection() {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: WalletSection(
-        wallets: _controller.allWallets,
-        selectedWalletId: _controller.formState.selectedWalletId,
-        onSelected: _onWalletChanged,
-        showLabel: true,
-      ),
+    return _buildPicker(
+      error: _controller.selectedWallet == null
+          ? 'Choose a wallet to continue.'
+          : null,
+      child: _controller.allWallets.isEmpty
+          ? OutlinedButton.icon(
+              onPressed: () => _createOption(const AddWalletPage()),
+              icon: const Icon(Icons.add),
+              label: const Text('Add wallet'),
+            )
+          : WalletSection(
+              wallets: _controller.allWallets,
+              selectedWalletId: _controller.formState.selectedWalletId,
+              onSelected: _onWalletChanged,
+              showLabel: true,
+            ),
     );
   }
 
@@ -256,11 +331,16 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     // Prevent double submission
     if (_controller.isSubmitting) return;
 
-    if (!_formKey.currentState!.validate()) return;
-    if (!_controller.validateForm()) return;
+    FocusScope.of(context).unfocus();
+    if (!_formKey.currentState!.validate() || !_controller.validateForm()) {
+      setState(() => _showErrors = true);
+      return;
+    }
 
     try {
-      await _controller.submitTransaction();
+      final submission = _controller.submitTransaction();
+      setState(() {});
+      await submission;
 
       if (mounted) {
         SuccessNotification.show(
