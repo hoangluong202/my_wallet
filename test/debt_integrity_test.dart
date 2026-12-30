@@ -682,14 +682,131 @@ void main() {
     expect(find.text('Active wallet not found'), findsOneWidget);
     expect(await db.debtDao.getRepayments(id), isEmpty);
     expect((await db.walletDao.getWalletById('cash'))!.balance, -500);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+          .onPressed,
+      isNull,
+    );
     await db.walletDao.setArchived('cash', false);
+    await tester.pumpAndSettle();
+    expect(find.text('Cash'), findsOneWidget);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Remaining: 375'), findsOneWidget);
     expect((await db.debtDao.getRepayments(id)).single.amount, 125);
   });
 
+  Future<void> selectWallet(WidgetTester tester, String name) async {
+    await tester.tap(find.text('Wallet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(name).last);
+    await tester.pumpAndSettle();
+    expect(find.text(name), findsOneWidget);
+  }
+
+  testWidgets('cancel a wallet change on an archived payment', (tester) async {
+    final id = await create('loan');
+    await addBank();
+    await debts.addRepayment(
+      obligationId: id,
+      walletId: 'bank',
+      amount: 100,
+      date: date,
+    );
+    await db.walletDao.setArchived('bank', true);
+    await showDebts(tester);
+    await tester.tap(find.byTooltip('Edit repayment'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bank (archived)'), findsOneWidget);
+    await selectWallet(tester, 'Cash');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect((await db.debtDao.getRepayments(id)).single.walletId, 'bank');
+    expect(await balance('cash'), -500);
+    expect(await balance('bank'), 100);
+  });
+
+  testWidgets(
+    'an archived principal wallet requires an explicit active choice',
+    (tester) async {
+      final id = await create('debt');
+      await addBank();
+      await db.walletDao.setArchived('cash', true);
+      await showDebts(tester);
+      await tester.tap(find.text('Record repayment'));
+      await tester.pumpAndSettle();
+      expect(find.text('Select a wallet'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '100');
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Wallet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cash'), findsNothing);
+      await tester.tap(find.text('Bank'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect((await db.debtDao.getRepayments(id)).single.walletId, 'bank');
+      expect(await balance('cash'), 500);
+      expect(await balance('bank'), -100);
+    },
+  );
+
   for (final type in ['debt', 'loan']) {
+    testWidgets('choose and edit the payment wallet for a $type', (
+      tester,
+    ) async {
+      final id = await create(type);
+      await addBank();
+      await showDebts(tester);
+      final record = find.text(
+        type == 'debt' ? 'Record repayment' : 'Record collection',
+      );
+      final sign = type == 'debt' ? 1 : -1;
+      await tester.tap(record);
+      await tester.pumpAndSettle();
+      expect(find.text('Cash'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '150');
+      await selectWallet(tester, 'Bank');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final payment = (await db.debtDao.getRepayments(id)).single;
+      expect(payment.walletId, 'bank');
+      expect(payment.amount, 150);
+      expect(await balance('cash'), sign * 500);
+      expect(await balance('bank'), -sign * 150);
+      expect(find.text('Remaining: 350'), findsOneWidget);
+      expect(find.textContaining('Bank ·'), findsOneWidget);
+
+      // A new payment follows the principal again, not the last payment.
+      await tester.tap(record);
+      await tester.pumpAndSettle();
+      expect(find.text('Cash'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Edit repayment'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bank'), findsOneWidget);
+      await selectWallet(tester, 'Cash');
+      await tester.enterText(find.byType(TextField), '200');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final edited = (await db.debtDao.getRepayments(id)).single;
+      expect(edited.id, payment.id);
+      expect(edited.walletId, 'cash');
+      expect(edited.amount, 200);
+      expect(await balance('cash'), sign * 300);
+      expect(await balance('bank'), 0);
+      expect(find.textContaining('Bank ·'), findsNothing);
+      expect(find.text('Remaining: 300'), findsOneWidget);
+    });
+
     testWidgets('save a $type payment with the keyboard open', (tester) async {
       final id = await create(type);
       await showDebts(tester);

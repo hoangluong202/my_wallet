@@ -62,7 +62,8 @@ Future<void> setupDependencies({AppDatabase? database}) async {
   );
 
   getIt.registerFactory<DebtLoansViewModel>(
-    () => DebtLoansViewModel(getIt<DebtRepository>()),
+    () =>
+        DebtLoansViewModel(getIt<DebtRepository>(), getIt<WalletRepository>()),
   );
 
   getIt.registerFactory<TransactionsViewModel>(

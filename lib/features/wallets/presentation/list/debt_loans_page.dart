@@ -221,8 +221,13 @@ class _ObligationCard extends StatelessWidget {
           ? 'Record repayment'
           : 'Record collection',
       maximum: obligation.remaining,
-      onSave: (amount) =>
-          viewModel.addRepayment(obligation: obligation, amount: amount),
+      wallets: viewModel.paymentWallets(),
+      initialWalletId: obligation.walletId,
+      onSave: (amount, walletId) => viewModel.addRepayment(
+        obligation: obligation,
+        walletId: walletId,
+        amount: amount,
+      ),
     ),
   );
 }
@@ -295,11 +300,13 @@ class _RepaymentRow extends StatelessWidget {
       title: 'Edit repayment',
       initialAmount: repayment.amount,
       maximum: remaining + repayment.amount,
-      onSave: (amount) => viewModel.updateRepayment(
+      wallets: viewModel.paymentWallets(existingWalletId: repayment.walletId),
+      initialWalletId: repayment.walletId,
+      onSave: (amount, walletId) => viewModel.updateRepayment(
         DebtRepayment(
           id: repayment.id,
           obligationId: repayment.obligationId,
-          walletId: repayment.walletId,
+          walletId: walletId,
           amount: amount,
           repaymentDate: repayment.repaymentDate,
           note: repayment.note,

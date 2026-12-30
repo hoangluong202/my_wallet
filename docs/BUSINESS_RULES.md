@@ -117,6 +117,7 @@
 - **Edge cases:** Cho phép trả hoặc thu hồi một phần nhiều lần; sửa/xóa repayment phải tính lại số còn lại.
 - **Acceptance criteria:** Vay 500.000đ rồi trả 200.000đ cho kết quả còn nợ 300.000đ; khoản đó không nằm trong tổng chi phí.
 - **Trạng thái:** Confirmed. Giai đoạn hiện tại chỉ yêu cầu số tiền gốc và các lần trả/thu hồi; không yêu cầu đối tác hoặc hạn trả.
+- Khi trả nợ hoặc thu hồi tiền cho vay, ứng dụng chọn sẵn ví của giao dịch gốc. Có thể chọn ví khác cho từng lần. Nếu ví gốc đã lưu trữ, người dùng cần chọn ví đang hoạt động. Khi sửa, ứng dụng chọn sẵn ví của lần thanh toán đó. Đổi ví sẽ hoàn tác số tiền ở ví cũ và ghi nhận số tiền mới ở ví đã chọn.
 - Khi xác nhận xóa một khoản trong **Debts and loans**, ứng dụng xóa giao dịch gốc, hồ sơ và tất cả lần thanh toán của khoản đó, đồng thời đảo các biến động số dư trên từng ví. Nếu có lỗi, toàn bộ thay đổi được hoàn tác. Xóa một lần thanh toán riêng lẻ giữ lại giao dịch gốc.
 - **AS-IS/GAP:** Giao dịch vay và cho vay mới có hồ sơ gốc cùng lịch sử hoàn trả. Khi mở Debts and loans, ứng dụng xóa hồ sơ thiếu giao dịch gốc nếu chưa có lần hoàn trả nào. Nếu có lịch sử hoàn trả, người dùng có thể xác nhận xóa cả hồ sơ và lịch sử. Việc dọn hồ sơ không thay đổi số dư ví. Hồ sơ chỉ cho xem nếu còn giao dịch gốc nhưng thiếu ví, thiếu danh mục hoặc số tiền hay loại giao dịch gốc không khớp.
 
