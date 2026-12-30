@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_wallet/database/app_database.dart';
@@ -50,18 +50,24 @@ void main() {
     updatedAt: createdAt,
   );
 
+  Budget inMonth(Budget item, DateTime month) => item.copyWith(
+    startDate: DateTime(month.year, month.month),
+    endDate: DateTime(month.year, month.month + 1, 0),
+  );
+
   test(
-    'budget changes keep prior months and apply current value forward',
+    'each month has its own limit and editing history leaves other months alone',
     () async {
       await addCategory('food');
-      await repository.addBudget(budget('food-budget', 'food', 500));
-      await repository.updateBudget(budget('food-budget', 'food', 700));
-
+      final old = budget('old', 'food', 500);
+      final today = inMonth(budget('today', 'food', 700), current);
+      await repository.addBudgets([old, today]);
+      await repository.updateBudget(old.copyWith(estimatedAmount: 600));
       expect(
         (await repository.watchBudgetsForMonth(previous).first)
             .single
             .estimatedAmount,
-        500,
+        600,
       );
       expect(
         (await repository.watchBudgetsForMonth(current).first)
@@ -69,28 +75,143 @@ void main() {
             .estimatedAmount,
         700,
       );
+      expect(await repository.watchBudgetsForMonth(next).first, isEmpty);
+      expect((await repository.getBudgetById('old'))?.estimatedAmount, 600);
       expect(
-        (await repository.watchBudgetsForMonth(next).first)
-            .single
-            .estimatedAmount,
-        700,
+        await repository.watchBudgetById('old', month: current).first,
+        isNull,
       );
     },
   );
 
   test(
-    'parent and child budgets cannot overlap as recurring schedules',
+    'a later revision cannot extend a stored budget into another year',
     () async {
-      await addCategory('parent');
-      await addCategory('child', parentId: 'parent');
-      await repository.addBudget(budget('parent-budget', 'parent', 500));
-
-      await expectLater(
-        repository.addBudget(budget('child-budget', 'child', 250)),
-        throwsA(isA<StateError>()),
+      await addCategory('food');
+      final december = DateTime(2026, 12);
+      final january = DateTime(2027);
+      await repository.addBudget(inMonth(budget('dec', 'food', 500), december));
+      await database.budgetRevisionDao.insert(
+        BudgetRevisionsCompanion.insert(
+          id: 'later',
+          budgetId: 'dec',
+          categoryId: 'food',
+          effectiveMonth: january,
+          amount: 750,
+        ),
+      );
+      expect(
+        (await repository.watchBudgetsForMonth(DateTime(2026, 12, 31)).first)
+            .single
+            .estimatedAmount,
+        500,
+      );
+      expect(await repository.watchBudgetsForMonth(january).first, isEmpty);
+      expect(
+        await repository.watchBudgetsForMonth(DateTime(2027, 12)).first,
+        isEmpty,
+      );
+      await repository.addBudget(inMonth(budget('jan', 'food', 800), january));
+      expect(
+        (await repository.watchBudgetsForMonth(january).first).single.id,
+        'jan',
+      );
+      expect(
+        await database.budgetRevisionDao.getForBudget('dec'),
+        hasLength(2),
       );
     },
   );
+
+  test('edits reuse a migrated revision dated within the month', () async {
+    await addCategory('food');
+    final item = budget('mid-month', 'food', 300).copyWith(
+      startDate: DateTime(2024, 2, 10),
+      endDate: DateTime(2024, 2, 29),
+    );
+    await database.budgetDao.insertBudget(
+      BudgetsCompanion.insert(
+        id: item.id,
+        categoryId: 'food',
+        estimatedAmount: 300,
+        startDate: item.startDate,
+        endDate: item.endDate,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await database.budgetRevisionDao.insert(
+      BudgetRevisionsCompanion.insert(
+        id: 'legacy-mid-month',
+        budgetId: item.id,
+        categoryId: 'food',
+        effectiveMonth: item.startDate,
+        amount: 300,
+      ),
+    );
+    await repository.updateBudget(item.copyWith(estimatedAmount: 400));
+    expect(
+      (await repository.watchBudgetsForMonth(DateTime(2024, 2, 29)).first)
+          .single
+          .estimatedAmount,
+      400,
+    );
+    expect(
+      await database.budgetRevisionDao.getForBudget(item.id),
+      hasLength(1),
+    );
+    expect(
+      await repository.watchBudgetsForMonth(DateTime(2024, 3)).first,
+      isEmpty,
+    );
+  });
+
+  test(
+    'legacy cross-month periods stay stored and are not shown in either month',
+    () async {
+      await addCategory('food');
+      await database.budgetDao.insertBudget(
+        BudgetsCompanion.insert(
+          id: 'legacy',
+          categoryId: 'food',
+          estimatedAmount: 500,
+          startDate: previous,
+          endDate: current,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await database.budgetRevisionDao.insert(
+        BudgetRevisionsCompanion.insert(
+          id: 'legacy-revision',
+          budgetId: 'legacy',
+          categoryId: 'food',
+          effectiveMonth: previous,
+          amount: 500,
+        ),
+      );
+      expect(await repository.watchBudgetsForMonth(previous).first, isEmpty);
+      expect(await repository.watchBudgetsForMonth(current).first, isEmpty);
+      expect(await database.budgetDao.getBudgetById('legacy'), isNotNull);
+      await expectLater(
+        repository.addBudget(
+          budget('invalid', 'food', 200).copyWith(endDate: current),
+        ),
+        throwsStateError,
+      );
+    },
+  );
+
+  test('parent and child budgets cannot overlap in one month', () async {
+    await addCategory('parent');
+    await addCategory('child', parentId: 'parent');
+    await repository.addBudget(budget('parent-budget', 'parent', 500));
+
+    await expectLater(
+      repository.addBudget(budget('child-budget', 'child', 250)),
+      throwsA(isA<StateError>()),
+    );
+  });
 
   test(
     'editing in the start month updates one revision, including repeated edits',
@@ -111,7 +232,7 @@ void main() {
         750,
       );
       expect(
-        (await repository.watchBudgetById('monthly', month: next).first)
+        (await repository.watchBudgetById('monthly', month: current).first)
             ?.estimatedAmount,
         750,
       );
@@ -119,32 +240,34 @@ void main() {
   );
 
   test(
-    'budget detail and overlap checks use the category effective in each month',
+    'detail and conflicts use the edited category in its own month',
     () async {
       await addCategory('food');
       await addCategory('lunch', parentId: 'food');
       await addCategory('travel');
-      await repository.addBudget(budget('monthly', 'food', 500));
-      await repository.updateBudget(budget('monthly', 'travel', 700));
-      final old = await repository
-          .watchBudgetById('monthly', month: previous)
-          .first;
-      expect(old?.category?.id, 'food');
-      expect(old?.estimatedAmount, 500);
-      expect(
-        (await repository.watchBudgetById('monthly').first)?.category?.id,
-        'travel',
+      final old = budget('old', 'food', 500);
+      final today = inMonth(budget('today', 'food', 600), current);
+      await repository.addBudgets([old, today]);
+      await repository.updateBudget(
+        today.copyWith(categoryId: 'travel', estimatedAmount: 700),
       );
+      final historical = await repository
+          .watchBudgetById('old', month: previous)
+          .first;
+      expect(historical?.category?.id, 'food');
+      expect(historical?.estimatedAmount, 500);
+      final edited = await repository
+          .watchBudgetById('today', month: current)
+          .first;
+      expect(edited?.category?.id, 'travel');
+      expect(edited?.estimatedAmount, 700);
+
       final lunch = budget('child', 'lunch', 250);
       await expectLater(repository.addBudget(lunch), throwsStateError);
-      await repository.addBudget(
-        lunch.copyWith(
-          startDate: current,
-          endDate: DateTime(now.year, now.month + 1, 0),
-        ),
-      );
+      await repository.addBudget(inMonth(lunch, current));
+      await expectLater(repository.updateBudget(today), throwsStateError);
       expect(
-        (await repository.watchBudgetsForMonth(next).first).map(
+        (await repository.watchBudgetsForMonth(current).first).map(
           (b) => b.categoryId,
         ),
         unorderedEquals(['lunch', 'travel']),
@@ -152,28 +275,33 @@ void main() {
     },
   );
 
-  test('a future schedule cannot overlap a new recurring budget', () async {
-    await addCategory('food');
-    await addCategory('lunch', parentId: 'food');
-    await repository.addBudget(
-      budget('child', 'lunch', 100).copyWith(
-        startDate: next,
-        endDate: DateTime(next.year, next.month + 1, 0),
-      ),
-    );
-    await expectLater(
-      repository.addBudget(budget('parent', 'food', 500)),
-      throwsStateError,
-    );
-    await expectLater(
-      repository.addBudget(budget('duplicate', 'lunch', 200)),
-      throwsStateError,
-    );
-    expect(await repository.watchBudgetsForMonth(current).first, isEmpty);
-  });
+  test(
+    'a future budget only blocks duplicates and parent overlaps in that month',
+    () async {
+      await addCategory('food');
+      await addCategory('lunch', parentId: 'food');
+      await repository.addBudget(inMonth(budget('child', 'lunch', 100), next));
+      final parent = budget('parent', 'food', 500);
+      final duplicate = budget('duplicate', 'lunch', 200);
+      await expectLater(
+        repository.addBudget(inMonth(parent, next)),
+        throwsStateError,
+      );
+      await expectLater(
+        repository.addBudget(inMonth(duplicate, next)),
+        throwsStateError,
+      );
+      await repository.addBudget(parent);
+      await repository.addBudget(inMonth(duplicate, current));
+      expect(
+        (await repository.watchBudgetsForMonth(current).first).single.id,
+        'duplicate',
+      );
+    },
+  );
 
   test(
-    'a recurring parent budget counts direct and child expenses once and allows overspending',
+    'a monthly parent budget counts direct and child expenses once and allows overspending',
     () async {
       await addCategory('food');
       await addCategory('lunch', parentId: 'food');
@@ -196,7 +324,10 @@ void main() {
           updatedAt: now,
         ),
       );
-      await repository.addBudget(budget('monthly', 'food', 1000000));
+      await repository.addBudgets([
+        budget('previous', 'food', 900000),
+        inMonth(budget('monthly', 'food', 1000000), current),
+      ]);
       final transactions = TransactionRepositoryImpl(database);
       final model = BudgetViewModel(
         repository,

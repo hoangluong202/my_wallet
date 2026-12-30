@@ -30,21 +30,6 @@ class _BudgetDetailPageState extends State<BudgetDetailPage> {
   }
 
   Future<void> _editBudget(BudgetViewData budget) async {
-    // A historical category or amount must not overwrite a newer revision.
-    final now = DateTime.now();
-    if (budget.startDate.isBefore(DateTime(now.year, now.month))) {
-      try {
-        final current = await _viewModel.watchBudgetById(budget.id).first;
-        if (current == null) throw StateError('Budget not found');
-        budget = current;
-      } catch (_) {
-        if (mounted) {
-          context.showErrorMessage('Could not load the current budget.');
-        }
-        return;
-      }
-    }
-    if (!mounted) return;
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => EditBudgetPage(budget: budget)),

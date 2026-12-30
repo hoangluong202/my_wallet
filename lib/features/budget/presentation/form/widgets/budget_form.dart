@@ -53,10 +53,9 @@ class BudgetForm extends StatelessWidget {
         child: Column(
           children: [
             if (isEditMode)
-              const _FormCard(
+              _FormCard(
                 child: Text(
-                  'Changes apply from this month onward. '
-                  'If the budget starts later, changes apply from its first month.',
+                  'Changes apply only to ${MaterialLocalizations.of(context).formatMonthYear(startDate)}.',
                 ),
               )
             else

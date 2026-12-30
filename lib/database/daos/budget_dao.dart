@@ -22,6 +22,22 @@ class BudgetDao extends DatabaseAccessor<AppDatabase> with _$BudgetDaoMixin {
         .watch();
   }
 
+  // Filter the stored period before resolving revisions. A later change
+  // to a limit does not create another monthly budget.
+  Selectable<BudgetData> forMonth(DateTime month) {
+    final first = DateTime(month.year, month.month);
+    final next = DateTime(month.year, month.month + 1);
+    return select(budgets)
+      ..where(
+        (item) =>
+            item.startDate.isBiggerOrEqualValue(first) &
+            item.startDate.isSmallerThanValue(next) &
+            item.endDate.isBiggerOrEqualValue(first) &
+            item.endDate.isSmallerThanValue(next),
+      )
+      ..orderBy([(item) => OrderingTerm.desc(item.createdAt)]);
+  }
+
   Future<BudgetData?> getBudgetById(String id) {
     return (select(budgets)..where((t) => t.id.equals(id))).getSingleOrNull();
   }

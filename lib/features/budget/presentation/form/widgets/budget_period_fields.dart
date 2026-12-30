@@ -41,7 +41,7 @@ class _MonthCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Repeats monthly',
+                    'Selected month only',
                     style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                   ),
                 ],

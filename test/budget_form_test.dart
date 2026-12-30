@@ -4,7 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_wallet/core/di/injector.dart';
 import 'package:my_wallet/database/app_database.dart';
+import 'package:my_wallet/features/budget/data/repositories/budget_repository_impl.dart';
+import 'package:my_wallet/features/budget/domain/budget.dart';
 import 'package:my_wallet/features/budget/presentation/form/add_budget_page.dart';
+import 'package:my_wallet/features/budget/presentation/list/budget_page.dart';
+import 'package:my_wallet/features/budget/presentation/list/widgets/budget_card.dart';
+import 'package:my_wallet/features/budget/presentation/list/widgets/monthly_summary_card.dart';
 
 void main() {
   late AppDatabase database;
@@ -25,15 +30,76 @@ void main() {
     await database.close();
   });
 
+  testWidgets('the list and summary follow the arrows and month picker', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final repo = BudgetRepositoryImpl(database);
+    Future<void> seed(String category, int offset, int amount) async {
+      await database.categoryDao.insertCategory(
+        CategoriesCompanion.insert(
+          id: category,
+          name: category,
+          iconCode: 1,
+          type: 'expense',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await repo.addBudget(
+        Budget(
+          id: 'budget-$category',
+          categoryId: category,
+          estimatedAmount: amount,
+          startDate: DateTime(now.year, now.month + offset),
+          endDate: DateTime(now.year, now.month + offset + 1, 0),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+    }
+
+    await seed('Travel', -1, 400);
+    await seed('Food', 0, 700);
+    await tester.pumpWidget(const MaterialApp(home: BudgetPage()));
+    await tester.pumpAndSettle();
+
+    void expectMonth(String category, int limit) {
+      final summary = tester.widget<MonthlySummaryCard>(
+        find.byType(MonthlySummaryCard),
+      );
+      expect(summary.budgets.map((b) => b.categoryName), [category]);
+      expect(summary.budgets.single.estimatedAmount, limit);
+      expect(
+        tester.widget<BudgetCard>(find.byType(BudgetCard)).budget.categoryName,
+        category,
+      );
+    }
+
+    expectMonth('Food', 700);
+    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(BudgetCard), findsNothing);
+    expect(find.text('No budget this month'), findsOneWidget);
+    await tester.tap(find.text('Budget period'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Current month'));
+    await tester.pumpAndSettle();
+    expectMonth('Food', 700);
+    await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+    await tester.pumpAndSettle();
+    expectMonth('Travel', 400);
+  });
+
   testWidgets(
-    'new schedule starts in the selected month and rolls across years',
+    'new budget defaults to the selected month and rolls across years',
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(home: AddBudgetPage(initialStartDate: DateTime(2026, 12))),
       );
       await tester.pumpAndSettle();
       expect(find.text('December 2026'), findsOneWidget);
-      expect(find.text('Repeats monthly'), findsOneWidget);
+      expect(find.text('Selected month only'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.chevron_right));
       await tester.pumpAndSettle();
       expect(find.text('January 2027'), findsOneWidget);
@@ -53,10 +119,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Changes apply from this month'),
-        findsOneWidget,
-      );
+      expect(find.text('Changes apply only to December 2026.'), findsOneWidget);
       expect(find.text('500.000'), findsOneWidget);
       expect(find.text('Date Range'), findsNothing);
     },

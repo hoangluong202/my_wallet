@@ -28,7 +28,7 @@
 - Ví mới có balance 0; balance được phép âm; ví ngừng dùng được archive và vẫn xem lịch sử.
 - Transaction income/expense/debt/loan có semantics riêng; mỗi khoản vay/cho vay theo dõi gốc và lần trả/thu hồi.
 - Category cây tối đa một cấp, transaction có thể gắn trực tiếp vào cha hoặc con.
-- Budget tháng tự lặp; mức sửa có hiệu lực từ tháng hiện tại, tháng cũ giữ lịch sử.
+- Mỗi ngân sách thuộc một tháng và năm. Các tháng khác nhau có thể dùng cùng một danh mục.
 - Dashboard thu/chi và category roll-up phải tránh tính trùng.
 
 ## 3. Nguyên tắc triển khai
@@ -50,7 +50,7 @@
 | 3. Financial ledger semantics | Thiết kế obligation/repayment cho vay và cho mượn; thao tác gốc và repayment cập nhật balance atomically; sửa/xóa repayment tính lại outstanding; tách khỏi income/expense. | Data model/migration, luồng ghi và test nghiệp vụ | Trả một phần/nhiều lần đúng; sửa/xóa trả cập nhật số còn lại; các khoản này không lọt vào thu/chi/budget. |
 | 4. Adjustment history | Ghi điều chỉnh có dấu vết và ảnh hưởng balance, loại khỏi thu/chi/budget. | Record/UI tối thiểu, migration và aggregation tests | Có thể tra cứu adjustment theo ví/thời gian; tăng/giảm balance đúng; không bị coi là income/expense. |
 | 5. Category và báo cáo | Cho chọn category cha; bảo vệ type khi category đã dùng; roll-up/drill-down phân biệt direct-on-parent và children, không double count. | Picker, aggregation contract, test cases | Chọn cha/con được; cha tổng hợp direct + children; chart tổng quan không đồng thời cộng cha và con như hai khoản độc lập. |
-| 6. Recurring budgets | Lưu lịch sử mức theo tháng; mức mới có hiệu lực tháng hiện tại và tháng sau; chặn budget cha/con chồng lấn trong cùng kỳ; chỉ tính expense hợp lệ. | Budget period model/migration, repository/UI và tests | Tháng cũ giữ mức cũ; tháng hiện tại/tương lai dùng mức mới; vượt mức vẫn cho lưu transaction; không tính loan/transfer/repayment. |
+| 6. Monthly budgets | Lọc ngân sách theo tháng và năm. Kiểm tra trùng lặp trong cùng kỳ. | Budget period model/migration, repository/UI và tests | Sửa một kỳ giữ nguyên các kỳ khác. Chỉ tính expense hợp lệ và cho phép lưu giao dịch vượt mức. |
 | 7. Quick entry trial | Đánh giá form một màn hình bằng sử dụng thực tế; chỉ sau đó quyết định default category/wallet theo hành vi. | Ghi nhận quan sát và quyết định cập nhật BR nếu cần | Không tự đặt default “gần dùng nhất” khi chưa có feedback; amount/type vẫn là thao tác ưu tiên. |
 
 Pha 0 nên đi trước các thay đổi ledger và schema vì balance hiện được lưu trên wallet đồng thời chịu ảnh hưởng bởi giao dịch. Pha 3/4 cần được chốt model trước khi thay aggregation. Các pha có migration nên được triển khai thành lát cắt nhỏ, không dồn nhiều thay đổi độc lập vào một migration khó kiểm tra.
@@ -100,7 +100,7 @@ Không dùng cùng một `transaction` type cho adjustment/transfer/repayment n�
 2. **Legacy debt/loan:** sau khi thêm obligation, legacy records chỉ đọc/lưu như lịch sử cũ hay có thao tác migrate thủ công? Không tự map từ category.
 3. **Adjustment amount:** người dùng nhập balance thực tế để app suy ra chênh lệch, hay nhập trực tiếp khoản chênh lệch? Hai cách có khác biệt UX và audit.
 4. **Unarchive:** có luôn cho phép unarchive hay chỉ khi ví chưa bị xóa; đảm bảo không đổi liên kết lịch sử.
-5. **Budget history:** mức mới có hiệu lực “ngay tháng hiện tại” theo ngày sửa hay áp dụng cho toàn bộ tháng hiện tại kể cả transaction đã ghi trước thời điểm sửa? Rule hiện xác nhận tháng hiện tại, nhưng chưa chốt semantics trong tháng.
+5. **Budget history** đã chốt theo BR-BUDGET-001. Mức sửa áp dụng cho toàn bộ tháng của ngân sách đang mở.
 6. **Schema support:** xác định minimum database version phải nâng cấp và có cần hỗ trợ downgrade hay không (khuyến nghị không downgrade data schema; cần backup strategy mới nếu sau này yêu cầu).
 
 Mục 1–5 cần product/design decision trước khi code các use case tương ứng; có thể chuẩn bị baseline tests và thiết kế migration độc lập trong khi chờ.
@@ -127,7 +127,7 @@ Mục 1–5 cần product/design decision trước khi code các use case tươn
 | Legacy debt/loan không có obligation ID | Không tính được outstanding lịch sử | Không tự suy diễn; giữ nguyên và xác định UX legacy trước khi sửa report. |
 | Report thay đổi khi phân loại lại debt/loan | Totals lịch sử khác trước | Chốt semantics và regression fixtures; ghi rõ đây là sửa cách tính theo rule đã xác nhận. |
 | Auth removal đụng startup/Firebase DI | App không khởi động hoặc data lifecycle đổi ngoài ý muốn | Rà call sites trước khi xóa; giữ DI thay đổi tối thiểu; test cold start/offline và dữ liệu. |
-| Budget sửa giữa tháng có semantics chưa rõ | Lịch sử tháng hiện tại có thể bị viết lại | Chốt câu hỏi 5 trước khi thiết kế period/version model. |
+| Ngân sách xuất hiện ở sai tháng | Tổng hạn mức bị cộng thừa | Kiểm thử chuyển tháng, đổi năm, kỳ trống và sửa dữ liệu cũ. |
 
 ## 10. Tiêu chí chuyển từ tài liệu sang code
 
@@ -144,7 +144,7 @@ Có thể bắt đầu code sau khi người review đồng ý thứ tự pha v�
 - Transaction create/update/delete gom phép tính balance dùng helper, không còn `print`; debt/loan bị loại khỏi income/expense/day/category totals.
 - Transfer từ chối amount không dương, cùng source/target và archived wallets; các balance updates vẫn nằm trong Drift transaction.
 - Mỗi debt/loan transaction mới tạo obligation riêng; repayment/collection là record riêng, chặn trả quá principal còn lại; sửa/xóa repayment đảo và áp dụng wallet effect atomically.
-- Budget rate lưu theo effective month; mức chỉnh có hiệu lực tháng hiện tại trở đi, tháng trước đọc revision cũ; category revision được lưu để sửa phân loại không viết lại lịch sử.
+- Ngân sách lưu mức và danh mục theo từng tháng. Các thay đổi ở tháng này giữ nguyên số liệu tháng khác.
 - Chọn category cha có con; chặn đổi type category đã có transaction; budget chỉ nhận expense category và chặn budget cha/con cùng tháng.
 - Dashboard roll-up expense category con lên parent và drill-down qua category tree.
 - Wallet detail hiển thị balance adjustment history theo thời gian.
@@ -171,7 +171,7 @@ Có thể bắt đầu code sau khi người review đồng ý thứ tự pha v�
 ### Rà soát các pha trước
 
 - Pha 0–5 đã có các luồng chính và kiểm thử hồi quy. Các ô chưa đánh dấu ở mục 8 vẫn cần bằng chứng riêng, đặc biệt là khởi động lại trên thiết bị với dữ liệu có sẵn.
-- Pha 6 có một lỗi hồi quy trong 18 kiểm thử ban đầu. Điều kiện lọc theo tháng kết thúc trong `b1a68af` làm ngân sách biến mất sau tháng đầu. Theo BR-BUDGET-001, ứng dụng dùng mức và danh mục có hiệu lực trong tháng đang xem. Sửa nhiều lần trong cùng tháng chỉ cập nhật một phiên bản. Không thay đổi schema v14.
+- Phản hồi dùng thử cho thấy `685161a` đã đưa ngân sách cũ sang các tháng sau. Khôi phục điều kiện của `b1a68af` trên `main` theo BR-BUDGET-001. Lọc cả ngày bắt đầu và kết thúc trước khi đọc phiên bản trong tháng. Giữ nguyên schema v14 và các phiên bản đã lưu.
 - Danh sách và chi tiết dùng cùng tháng. Khi sửa từ lịch sử, form tải mức đang có hiệu lực. Kiểm thử bao phủ chồng lấn giữa các kỳ, khoản chi cuối tháng, tổng chi cha/con, khoản cho vay và chi vượt mức.
 
 ### Pha 7 — Nhập nhanh

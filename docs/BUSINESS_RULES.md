@@ -165,16 +165,13 @@
 - **Trạng thái:** Confirmed.
 - **AS-IS/GAP:** Source repository cho phép cập nhật category; chưa thể hiện chặn đổi type dựa trên transaction.
 
-### BR-BUDGET-001 — Ngân sách tháng tự lặp và thay đổi áp dụng cho các tháng sau
+### BR-BUDGET-001 — Lọc ngân sách theo tháng và năm đã chọn
 
 - **Module:** Budget Management
-- **Mô tả:** Ngân sách theo tháng dương lịch và tự lặp hàng tháng. Thay đổi một mức ngân sách áp dụng cho các tháng sau.
-- **Điều kiện:** Người dùng tạo hoặc điều chỉnh ngân sách tháng.
-- **Kết quả mong muốn:** Mức ngân sách mới được dùng từ tháng chỉnh sửa trở đi; các tháng trước giữ lịch sử mức cũ.
-- **Edge cases:** Thay đổi có hiệu lực ngay tháng hiện tại và các tháng sau; tháng trước giữ mức lịch sử.
-- **Acceptance criteria:** Ngân sách tháng 5 tăng từ 500.000đ lên 700.000đ; tháng 5 và các tháng sau dùng 700.000đ, các tháng trước giữ 500.000đ.
-- **Trạng thái:** Confirmed.
-- **AS-IS/GAP:** Mỗi tháng đọc phiên bản có hiệu lực gần nhất. Sửa nhiều lần trong cùng tháng cập nhật cùng một phiên bản. Ngân sách chưa bắt đầu nhận thay đổi từ tháng đầu tiên.
+- **Mô tả:** Danh sách và tổng hạn mức chỉ dùng ngân sách có ngày bắt đầu và kết thúc cùng thuộc tháng, năm đang xem. Mỗi tháng có thể đặt hạn mức riêng cho cùng một danh mục.
+- **Khi chỉnh sửa:** Mức và danh mục mới chỉ áp dụng cho tháng của ngân sách đang mở. Phiên bản lưu ở tháng khác không tự tạo ngân sách cho tháng đó.
+- **Ví dụ:** Tháng 5 có ngân sách ăn uống 500.000đ. Tháng 6 chưa lập ngân sách thì danh sách tháng 6 trống. Sau khi đặt 700.000đ cho tháng 6, tháng 5 vẫn hiển thị 500.000đ.
+- **Dữ liệu cũ:** Giữ nguyên các kỳ kéo dài qua nhiều tháng trong cơ sở dữ liệu. Bộ lọc theo tháng bỏ qua các kỳ này theo cách xử lý trên `main`.
 
 ### BR-BUDGET-002 — Ngân sách chỉ tính expense; danh mục cha bao gồm con
 
@@ -185,7 +182,7 @@
 - **Edge cases:** Nhiều ngân sách cho các category không có quan hệ cha/con vẫn được phép.
 - **Acceptance criteria:** Expense ở category con tăng mức đã dùng của ngân sách cha; khoản `loan` không tăng ngân sách; từ chối tạo ngân sách con nếu ngân sách cha cùng tháng đang có và ngược lại.
 - **Trạng thái:** Confirmed.
-- **AS-IS/GAP:** Ứng dụng chỉ tính expense trực tiếp và thuộc danh mục con. Khi tạo hoặc sửa, ứng dụng kiểm tra trùng danh mục và chồng lấn cha/con từ tháng hiệu lực trở đi.
+- **AS-IS/GAP:** Ứng dụng chỉ tính expense trực tiếp và thuộc danh mục con. Khi tạo hoặc sửa, ứng dụng kiểm tra trùng danh mục và chồng lấn cha/con trong tháng được chọn.
 
 ### BR-BUDGET-003 — Vượt ngân sách không chặn giao dịch
 
@@ -265,7 +262,7 @@ Savings goals và theo dõi tiến độ tiết kiệm được ghi nhận là h
 - Transaction cần số tiền, loại, category, wallet; category/ví có thể điền sẵn; note optional; nhập ngày cũ được phép.
 - Income, expense, debt và loan có ý nghĩa riêng; từng khoản vay/cho vay theo dõi riêng, không tính gốc hoàn trả vào thu/chi.
 - Category tùy chỉnh, một cấp cha/con; transaction được gắn vào cha hoặc con.
-- Budget theo tháng, tự lặp; thay đổi áp dụng cho các tháng sau; vượt mức thì cảnh báo nhưng không chặn.
+- Mỗi tháng có ngân sách riêng. Vượt mức thì cảnh báo nhưng vẫn cho phép ghi giao dịch.
 - Currency là VND, chính xác đến từng đồng.
 - Dashboard hiển thị báo cáo theo tháng và tổng hợp cây category, không cộng trùng.
 - Dữ liệu offline/local; hiện chưa cần cloud sync, backup/restore.
@@ -283,6 +280,5 @@ Không còn câu hỏi nghiệp vụ trong 7 quyết định discovery đã đư
 - Các giao dịch vay hoặc cho vay cũ chưa có hồ sơ riêng vẫn cần đối chiếu trước khi liên kết với lịch sử thanh toán.
 - Category picker hiện không cho transaction gắn vào cha có con; mục tiêu cho phép.
 - Dashboard category chart chưa tổng hợp cây cha/con như mục tiêu.
-- Budget hiện lưu kỳ riêng lẻ, chưa tự lặp; có thể chồng ngân sách cha/con và có thể tính loan vào chi phí.
 - VND được định dạng nhưng currency chọn trong wallet form không được lưu.
 - Firestore có khởi tạo/DI nhưng không có sync nghiệp vụ; không thấy luồng backup/restore.
