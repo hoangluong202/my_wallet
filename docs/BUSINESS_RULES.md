@@ -239,16 +239,14 @@
 - **Trạng thái:** Confirmed.
 - **AS-IS/GAP:** Firestore có trong dependencies và được khởi tạo/đăng ký DI theo Project Discovery; chưa thấy luồng sync trong repository nghiệp vụ. Cloud sync chưa phải yêu cầu TO-BE.
 
-### BR-BACKUP-001 — Backup/restore không thuộc yêu cầu hiện tại
+### BR-BACKUP-001 — Sao lưu và khôi phục thủ công
 
-- **Module:** Data Backup and Restore
-- **Mô tả:** Chưa yêu cầu backup/restore hoặc export/import; chấp nhận khả năng mất dữ liệu nếu mất thiết bị.
-- **Điều kiện:** Giai đoạn thử nghiệm hiện tại.
-- **Kết quả mong muốn:** Không cần khôi phục dữ liệu sang thiết bị mới.
-- **Edge cases:** Quyết định cần xem xét lại nếu trải nghiệm thực tế cho thấy dữ liệu cần được bảo vệ thêm.
-- **Acceptance criteria:** Không mô tả app có khả năng backup/restore khi chưa được xác nhận và triển khai.
-- **Trạng thái:** Confirmed.
-- **AS-IS/GAP:** Tìm kiếm source application không thấy luồng backup/restore.
+- Người dùng có thể lưu hoặc chia sẻ file JSON .mywallet khi chưa đăng nhập. File không có mật khẩu và không mã hóa. Cảnh báo người dùng trước khi xuất.
+- Sao lưu tám nhóm dữ liệu tài chính cùng ID, liên kết, mốc thời gian và số dư. Loại trừ tài khoản, token, cache và số liệu dashboard tính lại được.
+- Kiểm tra phiên bản, checksum, kiểu dữ liệu, khóa, quan hệ và giá trị nghiệp vụ trước khi hiển thị bản xem trước. Chỉ khôi phục sau khi người dùng xác nhận thay thế toàn bộ. Không gộp dữ liệu.
+- Trước khi thay thế, ghi một bản dự phòng cục bộ. Nếu ghi thất bại, dừng khôi phục. Nếu lỗi trong transaction, rollback toàn bộ. Giữ nguyên số dư, không chạy lại các nghiệp vụ cộng trừ.
+- Mỗi lần thay thế ghi đè bản dự phòng trước. Có thể xem trước và khôi phục bản dự phòng bằng cùng quy trình.
+- Phase 9 chưa có đồng bộ cloud, sao lưu tự động hoặc mã hóa.
 
 ## Nghiệp vụ tương lai
 
@@ -265,7 +263,7 @@ Savings goals và theo dõi tiến độ tiết kiệm được ghi nhận là h
 - Mỗi tháng có ngân sách riêng. Vượt mức thì cảnh báo nhưng vẫn cho phép ghi giao dịch.
 - Currency là VND, chính xác đến từng đồng.
 - Dashboard hiển thị báo cáo theo tháng và tổng hợp cây category, không cộng trùng.
-- Dữ liệu offline/local; hiện chưa cần cloud sync, backup/restore.
+- Dữ liệu offline/local; hỗ trợ backup/restore thủ công, chưa cần cloud sync.
 
 ## Open Questions
 
@@ -281,4 +279,4 @@ Không còn câu hỏi nghiệp vụ trong 7 quyết định discovery đã đư
 - Category picker hiện không cho transaction gắn vào cha có con; mục tiêu cho phép.
 - Dashboard category chart chưa tổng hợp cây cha/con như mục tiêu.
 - VND được định dạng nhưng currency chọn trong wallet form không được lưu.
-- Firestore có khởi tạo/DI nhưng không có sync nghiệp vụ; không thấy luồng backup/restore.
+- Firestore có khởi tạo/DI nhưng không có sync nghiệp vụ; backup/restore dùng file cục bộ.

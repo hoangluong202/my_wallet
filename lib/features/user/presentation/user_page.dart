@@ -1,3 +1,4 @@
+import '../../backup/presentation/backup_page.dart';
 import 'package:flutter/material.dart';
 import '../../wallets/presentation/list/wallets_page.dart';
 import '../../categories/presentation/list/categories_page.dart';
@@ -44,6 +45,17 @@ class UserPage extends StatelessWidget {
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const CategoriesPage()),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _MenuTile(
+            icon: Icons.backup_outlined,
+            iconColor: Colors.indigo,
+            title: 'Backup & Restore',
+            subtitle: 'Save or restore your local data',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const BackupPage()),
             ),
           ),
         ],

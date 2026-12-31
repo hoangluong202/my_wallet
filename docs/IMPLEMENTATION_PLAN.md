@@ -24,7 +24,7 @@
 ### Mục tiêu đã xác nhận
 
 - Một người dùng thử nghiệm; không yêu cầu sign-in/profile.
-- Local/offline; không yêu cầu cloud sync, backup/restore, export hoặc import lịch sử trước ngày bắt đầu.
+- Local/offline; hỗ trợ backup/restore thủ công từ Phase 9, chưa yêu cầu cloud sync.
 - Ví mới có balance 0; balance được phép âm; ví ngừng dùng được archive và vẫn xem lịch sử.
 - Transaction income/expense/debt/loan có semantics riêng; mỗi khoản vay/cho vay theo dõi gốc và lần trả/thu hồi.
 - Category cây tối đa một cấp, transaction có thể gắn trực tiếp vào cha hoặc con.
@@ -38,7 +38,7 @@
 3. Không tự suy diễn rằng transaction `debt`/`loan` cũ đại diện cho một khoản vay cụ thể; cần giữ lịch sử và thiết kế cách xử lý tương thích trước migration.
 4. Thay đổi schema phải có migration từ các version cần hỗ trợ, giữ dữ liệu và test migration. Không xóa local data khi bỏ auth.
 5. Số tiền là integer VND, không dùng floating point cho tính toán tài chính.
-6. Không mở rộng phạm vi sang sync, backup, export, multi-user hoặc savings goals.
+6. Phạm vi pha 0–8 chưa bao gồm backup. Phase 9 bổ sung sao lưu thủ công.
 
 ## 4. Trình tự đề xuất và đầu ra
 
@@ -231,3 +231,14 @@ Sau khi lấy dependencies, chạy `dart run build_runner build --delete-conflic
 - Tắt mạng, mở ứng dụng, tạo giao dịch, đóng hẳn và mở lại. Đối chiếu lịch sử, số dư, dashboard và ngân sách với dữ liệu đã nhập.
 - Kiểm tra bản nâng cấp trên bản sao dữ liệu thật. Các bài test migration dùng dữ liệu mô phỏng.
 - Giữ Quick Entry của Phase 7, không tự chọn ví hoặc danh mục.
+
+## 15. Phase 9 — Backup & Restore
+
+Mở Profile → Backup & Restore. Save backup lưu file qua hộp thoại hệ điều hành. Share backup mở bảng chia sẻ. Chỉ cập nhật thời điểm lưu khi thao tác lưu hoàn tất. Bản dự phòng nằm trong thư mục hỗ trợ ứng dụng, có thể mất khi gỡ ứng dụng.
+
+File MyWallet_yyyy-MM-dd_HHmmss.mywallet dùng JSON UTF-8, format my_wallet_backup, backupVersion 1, databaseVersion 14, VND. Mốc tạo file UTC ISO 8601. Thời gian trong bản ghi là Unix milliseconds. SHA-256 tính trên JSON thu gọn trước khi thêm trường sha256. Checksum giúp phát hiện thay đổi ngoài ý muốn, không xác thực người gửi. Chỉ sử dụng file đáng tin cậy. Phiên bản khác bị từ chối cho đến khi có bộ chuyển đổi.
+
+### Kiểm thử
+
+- Chạy flutter pub get, sinh DAO Drift như Phase 8, chạy flutter analyze và flutter test. test/backup_test.dart kiểm tra tám nhóm dữ liệu, bản dự phòng, hủy, lỗi định dạng, sai quan hệ và rollback khi SQLite lỗi.
+- Trên Android/iOS, lưu khi offline, hủy hộp thoại, chia sẻ, chuyển file sang thiết bị khác, kiểm tra preview rồi thay thế trên dữ liệu thử nghiệm. Đối chiếu số dư, tổng thu chi, ngân sách và dư nợ sau khởi động lại. Khôi phục bản dự phòng để đối chiếu dữ liệu trước đó.

@@ -1,3 +1,6 @@
+import '../../features/backup/data/backup_files.dart';
+import '../../features/backup/data/backup_repository.dart';
+import '../../features/backup/presentation/backup_viewmodel.dart';
 import 'package:get_it/get_it.dart';
 import 'package:my_wallet/features/wallets/presentation/form/transfer_money_viewmodel.dart';
 import '../../database/app_database.dart';
@@ -33,6 +36,10 @@ Future<void> setupDependencies({AppDatabase? database}) async {
   // ============================================
   // LAYER 2: DATA - Repositories
   // ============================================
+
+  getIt.registerLazySingleton(() => BackupRepository(getIt<AppDatabase>()));
+  getIt.registerLazySingleton(() => BackupFiles());
+  getIt.registerFactory(() => BackupViewModel(getIt(), getIt()));
 
   getIt.registerLazySingleton<WalletRepository>(
     () => WalletRepositoryImpl(getIt<AppDatabase>()),

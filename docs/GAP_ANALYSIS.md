@@ -1,5 +1,7 @@
 # Gap Analysis — My Wallet
 
+> Báo cáo khảo sát ban đầu. Từ Phase 9, BR-BACKUP-001 đã được cập nhật để hỗ trợ sao lưu và khôi phục thủ công. Xem BUSINESS_RULES.md.
+
 **Trạng thái:** Bản phân tích để review trước triển khai; cập nhật 2026-12-21, bao gồm các quyết định đã xác nhận ngày 2026-12-18.
 **Nguồn:** `AGENTS.md`, `docs/PROJECT_CONTEXT.md`, `docs/BUSINESS_RULES.md`, source ứng dụng, Drift schema/migrations, tests hiện có và cấu hình liên quan.
 **Phạm vi:** Chỉ đọc và phân tích. Không sửa application code, database hoặc dependencies; không chạy tests/build. Không đọc file cấu hình Firebase có thể chứa thông tin nhạy cảm.
