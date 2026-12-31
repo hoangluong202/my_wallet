@@ -296,6 +296,74 @@ void main() {
     },
   );
 
+  testWidgets('confirm budget omissions before grouping 20 lost wallet links', (
+    tester,
+  ) async {
+    final data = repo.preview(bytes);
+    final broken = BackupData(
+      createdAt: data.createdAt,
+      databaseVersion: data.databaseVersion,
+      categories: data.categories,
+      wallets: data.wallets,
+      budgets: [
+        ...data.budgets,
+        data.budgets.single.copyWith(id: 'bad', categoryId: 'gone'),
+      ],
+      budgetRevisions: [
+        ...data.budgetRevisions,
+        data.budgetRevisions.single.copyWith(id: 'badRev', budgetId: 'bad'),
+      ],
+      debtObligations: data.debtObligations,
+      debtRepayments: data.debtRepayments,
+      balanceAdjustments: data.balanceAdjustments,
+      transactions: [
+        ...data.transactions,
+        for (var i = 0; i < 20; i++)
+          data.transactions
+              .firstWhere((t) => t.id == 'x')
+              .copyWith(id: 'lost$i', walletId: 'gone'),
+      ],
+    );
+    final files = _Files();
+    getIt.registerFactory(
+      () => BackupViewModel(_PreviewRepo(db, broken), files),
+    );
+    addTearDown(() => getIt.reset());
+    await tester.pumpWidget(const MaterialApp(home: BackupPage()));
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    await tap(find.text('Save backup'));
+    expect(
+      find.textContaining('1 budget(s) and 1 revision(s)'),
+      findsOneWidget,
+    );
+    expect(find.byType(CheckboxListTile), findsNothing);
+    await tap(find.text('Cancel'));
+    expect(files.selected, isNull);
+    await tap(find.text('Save backup'));
+    await tap(find.text('Continue without them'));
+    await tap(find.byType(DropdownButtonFormField<String>));
+    await tap(find.text('Ví chính (archived)').last);
+    await tap(find.byType(CheckboxListTile));
+    await tap(find.text('Next'));
+    final saved = repo.preview(files.selected!);
+    expect(saved.budgets, data.budgets);
+    expect(saved.budgetRevisions, data.budgetRevisions);
+    expect(saved.transactions, hasLength(22));
+    expect(saved.transactionIssues, isEmpty);
+    expect(saved.wallets, data.wallets);
+    expect(broken.transactionIssues, hasLength(20));
+    expect(broken.budgets, hasLength(2));
+  });
+
   testWidgets('save requires an explicit choice for a missing wallet', (
     tester,
   ) async {

@@ -92,6 +92,38 @@ class _BackupPageState extends State<BackupPage> {
   void exportBackup([Rect? origin]) {
     vm.export(
       origin: origin,
+      confirmExclusions: (reasons, revisions) async {
+        if (!mounted) return false;
+        final counts = <String, int>{};
+        for (final reason in reasons) {
+          counts[reason] = (counts[reason] ?? 0) + 1;
+        }
+        return await showDialog<bool>(
+              context: context,
+              builder: (dialog) => AlertDialog(
+                scrollable: true,
+                title: const Text('Export without affected budgets?'),
+                content: Text(
+                  [
+                    'This file will omit ${reasons.length} budget(s) and $revisions revision(s).',
+                    for (final e in counts.entries) '${e.key}: ${e.value}',
+                    'These records cannot be restored from this file. Local data stays unchanged.',
+                  ].join('\n\n'),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialog, false),
+                    child: const Text('Cancel'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialog, true),
+                    child: const Text('Continue without them'),
+                  ),
+                ],
+              ),
+            ) ??
+            false;
+      },
       review: (data, issues) => reviewTransactions(context, data, issues),
     );
   }

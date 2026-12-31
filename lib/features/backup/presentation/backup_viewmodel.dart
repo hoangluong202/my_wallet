@@ -48,6 +48,8 @@ class BackupViewModel extends ChangeNotifier {
 
   Future<void> export({
     Rect? origin,
+    Future<bool> Function(List<String> reasons, int revisions)?
+    confirmExclusions,
     Future<Map<String, TransactionCorrection>?> Function(
       BackupData,
       List<TransactionIssue>,
@@ -56,7 +58,25 @@ class BackupViewModel extends ChangeNotifier {
   }) => run(() async {
     var data = await repo.snapshot();
     if (_disposed) return;
+    final problems = data.budgetProblems;
+    if (problems.isNotEmpty) {
+      data = data.excludingBudgets(problems.keys.toSet());
+    }
     final issues = data.transactionIssues;
+    if (issues.isNotEmpty) data.validateBeforeReview();
+    if (problems.isNotEmpty) {
+      if (issues.isEmpty) data.validate();
+      if (confirmExclusions == null) {
+        throw FormatException('Cannot create backup. ${problems.values.first}');
+      }
+      if (!await confirmExclusions(
+            problems.values.toList(),
+            data.excludedRevisions,
+          ) ||
+          _disposed) {
+        return;
+      }
+    }
     if (issues.isNotEmpty) {
       if (review == null) {
         throw FormatException(
@@ -74,7 +94,9 @@ class BackupViewModel extends ChangeNotifier {
       await files.share(name, bytes, origin);
     } else if (await files.save(name, bytes, data.createdAt)) {
       lastSaved = data.createdAt;
-      message = issues.isEmpty
+      message = problems.isNotEmpty
+          ? 'Backup saved without ${problems.length} affected budget(s). Local data is unchanged.'
+          : issues.isEmpty
           ? 'Backup saved.'
           : 'Backup saved with corrections. Local data is unchanged.';
     }

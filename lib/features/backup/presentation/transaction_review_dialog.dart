@@ -16,9 +16,22 @@ Future<Map<String, TransactionCorrection>?> reviewTransactions(
   final obligations = {
     for (final d in data.debtObligations) d.principalTransactionId: d,
   };
+  final groups = <String, List<TransactionIssue>>{};
+  for (final issue in issues) {
+    if (issue.missingWallet &&
+        !issue.missingCategory &&
+        !issue.invalidAmount &&
+        issue.row.walletId.trim().isNotEmpty) {
+      (groups[issue.row.walletId] ??= []).add(issue);
+    }
+  }
   for (final (index, issue) in issues.indexed) {
     if (!context.mounted) return null;
     final t = issue.row;
+    if (fixes.containsKey(t.id)) continue;
+    final group = groups[t.walletId];
+    group?.remove(issue);
+    var applyAll = false;
     final debt = obligations[t.id];
     final form = GlobalKey<FormState>();
     String? walletId, categoryId;
@@ -72,6 +85,18 @@ Future<Map<String, TransactionCorrection>?> reviewTransactions(
                   for (final w in data.wallets)
                     w.id: w.isArchived ? '${w.name} (archived)' : w.name,
                 }, (v) => walletId = v),
+              if (issue.missingWallet && group != null && group.isNotEmpty)
+                StatefulBuilder(
+                  builder: (context, update) => CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: applyAll,
+                    onChanged: (value) =>
+                        update(() => applyAll = value ?? false),
+                    title: Text(
+                      'Also use this wallet for ${group.length} other transaction(s) with the same missing wallet ID',
+                    ),
+                  ),
+                ),
               if (issue.missingCategory)
                 _choice('Category', {
                   for (final c in data.categories)
@@ -99,6 +124,15 @@ Future<Map<String, TransactionCorrection>?> reviewTransactions(
       ),
     );
     if (accepted != true) return null;
+    if (applyAll && group != null) {
+      for (final other in group) {
+        fixes[other.row.id] = (
+          walletId: walletId,
+          categoryId: null,
+          amount: null,
+        );
+      }
+    }
     fixes[t.id] = (walletId: walletId, categoryId: categoryId, amount: amount);
   }
   return fixes;

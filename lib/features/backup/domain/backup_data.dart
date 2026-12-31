@@ -153,7 +153,12 @@ class BackupData {
     return true;
   }
 
-  void validate() {
+  void validate() => _validate(reviewPending: false);
+
+  // Only export can defer fields that the transaction dialog can repair.
+  void validateBeforeReview() => _validate(reviewPending: true);
+
+  void _validate({required bool reviewPending}) {
     void require(bool valid, String reason) {
       if (!valid) throw FormatException('Cannot create backup. $reason');
     }
@@ -193,6 +198,11 @@ class BackupData {
       }
     }
     for (final t in transactions) {
+      if (reviewPending) {
+        require(walletIds.isNotEmpty, 'Add a wallet before exporting.');
+        require(cats.isNotEmpty, 'Add a category before exporting.');
+        continue;
+      }
       require(t.amount > 0, 'A transaction has an invalid amount.');
       require(
         walletIds.contains(t.walletId),
@@ -214,9 +224,13 @@ class BackupData {
       require(
         t != null &&
             principals.add(t.id) &&
-            t.amount == d.principal &&
+            d.principal > 0 &&
+            (t.amount == d.principal || (reviewPending && t.amount <= 0)) &&
             (d.type == 'debt' || d.type == 'loan') &&
-            cats[t.categoryId]?.type == d.type,
+            (cats[t.categoryId]?.type == d.type ||
+                (reviewPending &&
+                    !cats.containsKey(t.categoryId) &&
+                    categories.any((c) => c.type == d.type))),
         'A debt or loan has a missing or inconsistent principal transaction.',
       );
     }
@@ -231,33 +245,64 @@ class BackupData {
       );
       remaining[r.obligationId] = left! - r.amount;
     }
-    final budgetIds = budgets.map((b) => b.id).toSet();
+    final problems = budgetProblems;
+    if (problems.isNotEmpty) {
+      throw FormatException('Cannot create backup. ${problems.values.first}');
+    }
+  }
+
+  Map<String, String> get budgetProblems {
+    final expense = categories
+        .where((c) => c.type == 'expense')
+        .map((c) => c.id)
+        .toSet();
+    final ids = budgets.map((b) => b.id).toSet();
+    final problems = <String, String>{};
     final periods = <(String, int)>{};
     final revised = <String>{};
     for (final b in budgets) {
-      require(
-        cats[b.categoryId]?.type == 'expense' &&
-            b.estimatedAmount > 0 &&
-            b.endDate.isAfter(b.startDate),
-        'Check budget categories, dates and amounts.',
-      );
+      if (!expense.contains(b.categoryId)) {
+        problems[b.id] = 'Missing or non-expense category';
+      } else if (b.estimatedAmount <= 0 || !b.endDate.isAfter(b.startDate)) {
+        problems[b.id] = 'Invalid budget dates or amount';
+      }
     }
     for (final r in budgetRevisions) {
-      require(
-        budgetIds.contains(r.budgetId) &&
-            cats[r.categoryId]?.type == 'expense' &&
-            r.amount > 0 &&
-            periods.add((
-              r.budgetId,
-              r.effectiveMonth.millisecondsSinceEpoch ~/ 1000,
-            )),
-        'Check budget revision dates, amounts and category links.',
-      );
+      if (!ids.contains(r.budgetId) ||
+          !expense.contains(r.categoryId) ||
+          r.amount <= 0 ||
+          !periods.add((
+            r.budgetId,
+            r.effectiveMonth.millisecondsSinceEpoch ~/ 1000,
+          ))) {
+        problems.putIfAbsent(r.budgetId, () => 'Invalid revision history');
+      }
       revised.add(r.budgetId);
     }
-    require(
-      revised.containsAll(budgetIds),
-      'A budget has no revision history.',
+    for (final id in ids.difference(revised)) {
+      problems.putIfAbsent(id, () => 'Missing revision history');
+    }
+    return problems;
+  }
+
+  BackupData excludingBudgets(Set<String> ids) {
+    final kept = budgetRevisions
+        .where((r) => !ids.contains(r.budgetId))
+        .toList();
+    return BackupData(
+      createdAt: createdAt,
+      databaseVersion: databaseVersion,
+      appVersion: appVersion,
+      wallets: wallets,
+      categories: categories,
+      transactions: transactions,
+      balanceAdjustments: balanceAdjustments,
+      debtObligations: debtObligations,
+      debtRepayments: debtRepayments,
+      budgets: budgets.where((b) => !ids.contains(b.id)).toList(),
+      budgetRevisions: kept,
+      excludedRevisions:
+          excludedRevisions + budgetRevisions.length - kept.length,
     );
   }
 }
