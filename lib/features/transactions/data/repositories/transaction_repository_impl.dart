@@ -105,6 +105,10 @@ class TransactionRepositoryImpl implements TransactionRepository {
   }
 
   @override
+  Stream<List<DateTime>> watchTransactionMonths() =>
+      _database.transactionDao.watchTransactionMonths();
+
+  @override
   Stream<List<Transaction>> watchAllTransactions() {
     try {
       return _database.transactionDao.watchAllTransactions().map(
@@ -164,7 +168,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
   @override
   Stream<List<Transaction>> watchTransactionsByDateRange(
     DateTime startDate,
-    DateTime endDate,
+    DateTime? endDate,
   ) {
     try {
       return _database.transactionDao
@@ -202,7 +206,11 @@ class TransactionRepositoryImpl implements TransactionRepository {
   @override
   Future<String> createTransaction(TransactionPayload transaction) async {
     if (transaction.amount <= 0) {
-      throw ArgumentError.value(transaction.amount, 'amount', 'Must be positive');
+      throw ArgumentError.value(
+        transaction.amount,
+        'amount',
+        'Must be positive',
+      );
     }
     try {
       return await _database.transaction(() async {
@@ -270,7 +278,11 @@ class TransactionRepositoryImpl implements TransactionRepository {
   @override
   Future<void> updateTransaction(TransactionPayload transaction) async {
     if (transaction.amount <= 0) {
-      throw ArgumentError.value(transaction.amount, 'amount', 'Must be positive');
+      throw ArgumentError.value(
+        transaction.amount,
+        'amount',
+        'Must be positive',
+      );
     }
     try {
       await _database.transaction(() async {

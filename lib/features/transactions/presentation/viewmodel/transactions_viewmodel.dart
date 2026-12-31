@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import '../model/transaction_view_data.dart';
 import '../../data/repositories/transaction_repository.dart';
 import '../form/transaction_payload.dart';
@@ -6,6 +7,30 @@ class TransactionsViewModel {
   final TransactionRepository _transactionRepository;
 
   TransactionsViewModel(this._transactionRepository);
+
+  Stream<List<DateTime>> watchPastMonths(DateTime current) =>
+      _transactionRepository
+          .watchTransactionMonths()
+          .map(
+            (months) =>
+                months.where((month) => month.isBefore(current)).toList(),
+          )
+          .distinct(listEquals);
+
+  Stream<List<TransactionViewData>> watchPeriod(
+    DateTime start, {
+    required bool future,
+  }) {
+    final end = future
+        ? null
+        : DateTime(
+            start.year,
+            start.month + 1,
+          ).subtract(const Duration(seconds: 1));
+    return _transactionRepository
+        .watchTransactionsByDateRange(start, end)
+        .map((rows) => rows.map(TransactionViewData.fromDomain).toList());
+  }
 
   Stream<List<TransactionViewData>> watchAllTransactions() {
     return _transactionRepository.watchAllTransactions().map(

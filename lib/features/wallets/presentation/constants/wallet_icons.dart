@@ -91,15 +91,12 @@ class WalletIcons {
     ),
   ];
 
-  static WalletIconData getIconByCodePoint(int codePoint) {
-    final index = icons.indexWhere(
-      (iconData) => iconData.icon.codePoint == codePoint,
-    );
-    return index != -1
-        ? icons[index]
-        : WalletIconData(
-            icon: Icons.error_outline,
-            color: Color(0xFF9E9E9E), // Gray
-          );
-  }
+  // Preserve the first match when several entries share an icon.
+  static final Map<int, WalletIconData> _byCodePoint = {
+    for (final entry in icons.reversed) entry.icon.codePoint: entry,
+  };
+
+  static WalletIconData getIconByCodePoint(int codePoint) =>
+      _byCodePoint[codePoint] ??
+      const WalletIconData(icon: Icons.error_outline, color: Color(0xFF9E9E9E));
 }

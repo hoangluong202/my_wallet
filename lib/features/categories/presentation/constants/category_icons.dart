@@ -218,17 +218,17 @@ class CategoryIcons {
     ...loanIcons,
   ];
 
-  static CategoryIconData getIconByCodePoint(int codePoint) {
-    final index = allIcons.indexWhere(
-      (iconData) => iconData.icon.codePoint == codePoint,
-    );
-    return index != -1
-        ? allIcons[index]
-        : CategoryIconData(
-            icon: Icons.error_outline,
-            color: Color(0xFF9E9E9E), // Gray
-          );
-  }
+  // Preserve the first match when several entries share an icon.
+  static final Map<int, CategoryIconData> _byCodePoint = {
+    for (final entry in allIcons.reversed) entry.icon.codePoint: entry,
+  };
+
+  static CategoryIconData getIconByCodePoint(int codePoint) =>
+      _byCodePoint[codePoint] ??
+      const CategoryIconData(
+        icon: Icons.error_outline,
+        color: Color(0xFF9E9E9E),
+      );
 
   static List<CategoryIconData> getIconsByType(CategoryType type) {
     switch (type) {

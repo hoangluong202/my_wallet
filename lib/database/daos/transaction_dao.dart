@@ -60,6 +60,24 @@ class TransactionDao extends DatabaseAccessor<AppDatabase>
     return _mapResultsToDetails(results);
   }
 
+  // Drift stores dates as Unix seconds. Match Dart's local calendar boundaries.
+  Stream<List<DateTime>> watchTransactionMonths() {
+    return customSelect(
+      '''
+      SELECT DISTINCT strftime('%Y-%m', t.transaction_date, 'unixepoch', 'localtime') AS period
+      FROM transactions t
+      INNER JOIN wallets w ON w.id = t.wallet_id
+      INNER JOIN categories c ON c.id = t.category_id
+      ORDER BY period
+    ''',
+      readsFrom: {transactions, wallets, categories},
+    ).watch().map(
+      (rows) => rows
+          .map((row) => DateTime.parse("${row.read<String>('period')}-01"))
+          .toList(),
+    );
+  }
+
   // Watch all transactions with category and wallet details
   Stream<List<TransactionJoinedModel>> watchAllTransactions() {
     final query = _baseJoinQuery();
@@ -97,16 +115,16 @@ class TransactionDao extends DatabaseAccessor<AppDatabase>
     return _mapResultsToDetails(results);
   }
 
-  // Watch transactions by date range with details
+  // A null end date includes every scheduled transaction from startDate.
   Stream<List<TransactionJoinedModel>> watchTransactionsByDateRange(
     DateTime startDate,
-    DateTime endDate,
+    DateTime? endDate,
   ) {
     final query = _baseJoinQuery()
-      ..where(
-        transactions.transactionDate.isBiggerOrEqualValue(startDate) &
-            transactions.transactionDate.isSmallerOrEqualValue(endDate),
-      );
+      ..where(transactions.transactionDate.isBiggerOrEqualValue(startDate));
+    if (endDate != null) {
+      query.where(transactions.transactionDate.isSmallerOrEqualValue(endDate));
+    }
     _applyDefaultOrdering(query);
     return query.watch().map(_mapResultsToDetails);
   }

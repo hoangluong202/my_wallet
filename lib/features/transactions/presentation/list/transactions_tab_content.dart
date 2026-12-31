@@ -9,21 +9,7 @@ import 'transaction_summary_card.dart';
 import 'package:intl/intl.dart';
 import '../../../wallets/presentation/model/wallet_view_data.dart';
 
-class _GroupedDateData {
-  final DateTime date;
-  final List<TransactionViewData> transactions;
-  final int totalIncreased;
-  final int totalDecreased;
-  final int netDifference;
-
-  _GroupedDateData({
-    required this.date,
-    required this.transactions,
-    required this.totalIncreased,
-    required this.totalDecreased,
-    required this.netDifference,
-  });
-}
+typedef _DayHeader = ({DateTime date, int netDifference});
 
 class TransactionsTabContent extends StatefulWidget {
   final List<TransactionViewData> transactions;
@@ -43,14 +29,10 @@ class TransactionsTabContent extends StatefulWidget {
   State<TransactionsTabContent> createState() => _TransactionsTabContentState();
 }
 
-class _TransactionsTabContentState extends State<TransactionsTabContent>
-    with AutomaticKeepAliveClientMixin {
-  List<_GroupedDateData> _processedData = [];
+class _TransactionsTabContentState extends State<TransactionsTabContent> {
+  final List<Object> _rows = [];
   int _totalIncome = 0;
   int _totalExpense = 0;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -104,8 +86,7 @@ class _TransactionsTabContentState extends State<TransactionsTabContent>
       groupedMap.putIfAbsent(dateKey, () => []).add(tx);
     }
 
-    final List<_GroupedDateData> tempData = [];
-
+    _rows.clear();
     for (var entry in groupedMap.entries) {
       int totalIncreased = 0;
       int totalDecreased = 0;
@@ -120,34 +101,24 @@ class _TransactionsTabContentState extends State<TransactionsTabContent>
       income += totalIncreased;
       expense += totalDecreased;
 
-      tempData.add(
-        _GroupedDateData(
-          date: entry.key,
-          transactions: entry.value,
-          totalIncreased: totalIncreased,
-          totalDecreased: totalDecreased,
-          netDifference: totalIncreased - totalDecreased,
-        ),
-      );
+      _rows.add((
+        date: entry.key,
+        netDifference: totalIncreased - totalDecreased,
+      ));
+      _rows.addAll(entry.value);
     }
-
-    setState(() {
-      _processedData = tempData;
-      _totalIncome = income;
-      _totalExpense = expense;
-    });
+    _totalIncome = income;
+    _totalExpense = expense;
   }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-
-    if (_processedData.isEmpty) {
+    if (_rows.isEmpty) {
       return _buildEmptyState();
     }
 
     final hasSummary = widget.showSummary;
-    final itemCount = _processedData.length + (hasSummary ? 1 : 0);
+    final itemCount = _rows.length + (hasSummary ? 1 : 0);
 
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
@@ -166,59 +137,46 @@ class _TransactionsTabContentState extends State<TransactionsTabContent>
         }
 
         final dataIndex = hasSummary ? index - 1 : index;
-        final group = _processedData[dataIndex];
+        final row = _rows[dataIndex];
+        if (row is TransactionViewData) {
+          return TransactionItemCard(
+            transaction: row,
+            onTap: () => _onTransactionTap(context, row),
+          );
+        }
+        final group = row as _DayHeader;
         final dateString = DateFormat('dd/MM/yyyy').format(group.date);
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8.0, top: 4.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    dateString,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey.shade700,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  if (group.netDifference != 0)
-                    Text(
-                      group.netDifference > 0
-                          ? '+${CurrencyFormatter.formatVNDWithSymbol(group.netDifference)}'
-                          : CurrencyFormatter.formatVNDWithSymbol(
-                              group.netDifference,
-                            ),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: group.netDifference > 0
-                            ? Colors.green
-                            : Colors.red,
-                      ),
-                    ),
-                ],
+        return Padding(
+          padding: EdgeInsets.only(bottom: 8.0, top: dataIndex == 0 ? 4 : 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                dateString,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey.shade700,
+                  letterSpacing: 0.5,
+                ),
               ),
-            ),
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: group.transactions.length,
-              itemBuilder: (context, txIndex) {
-                final transaction = group.transactions[txIndex];
-                return TransactionItemCard(
-                  transaction: transaction,
-                  onTap: () => _onTransactionTap(context, transaction),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-          ],
+              if (group.netDifference != 0)
+                Text(
+                  group.netDifference > 0
+                      ? '+${CurrencyFormatter.formatVNDWithSymbol(group.netDifference)}'
+                      : CurrencyFormatter.formatVNDWithSymbol(
+                          group.netDifference,
+                        ),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: group.netDifference > 0 ? Colors.green : Colors.red,
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );

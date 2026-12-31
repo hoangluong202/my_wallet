@@ -25,74 +25,31 @@ class _TransactionsPageState extends State<TransactionsPage> {
     _walletsViewModel = getIt<WalletsViewModel>();
   }
 
-  List<DateTime> _getPastMonthsAscending(
-    List<TransactionViewData> allTransactions,
-  ) {
-    final now = DateTime.now();
-    final thisMonthStart = DateTime(now.year, now.month, 1);
-
-    final pastMonthsSet = allTransactions
-        .map(
-          (tx) =>
-              DateTime(tx.transactionDate.year, tx.transactionDate.month, 1),
-        )
-        .where((date) => date.isBefore(thisMonthStart))
-        .toSet()
-        .toList();
-
-    pastMonthsSet.sort((a, b) => a.compareTo(b));
-
-    if (pastMonthsSet.isEmpty) {
-      pastMonthsSet.add(DateTime(now.year, now.month - 1, 1));
-    }
-
-    return pastMonthsSet;
-  }
-
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final current = DateTime(now.year, now.month);
     return Scaffold(
-      body: LiveData<List<TransactionViewData>>(
+      body: LiveData<List<DateTime>>(
+        key: ValueKey(current),
         label: 'transactions',
-        load: _viewModel.watchAllTransactions,
-        builder: (context, allTransactions) {
-          final now = DateTime.now();
-          final thisMonthStart = DateTime(now.year, now.month, 1);
-          final nextMonthStart = DateTime(now.year, now.month + 1, 1);
-
-          final pastMonths = _getPastMonthsAscending(allTransactions);
-
-          final List<String> tabTitles = [];
-          final List<List<TransactionViewData>> tabData = [];
-
-          // Past Months
-          for (var monthDate in pastMonths) {
-            tabTitles.add(DateFormat('MM/yyyy').format(monthDate));
-            final filteredPast = allTransactions.where((tx) {
-              return tx.transactionDate.year == monthDate.year &&
-                  tx.transactionDate.month == monthDate.month;
-            }).toList();
-            tabData.add(filteredPast);
-          }
-
-          // This Month
-          tabTitles.add('This Month');
-          final thisMonthIndex = tabTitles.length - 1;
-          final filteredThisMonth = allTransactions.where((tx) {
-            final date = tx.transactionDate;
-            return (date.isAtSameMomentAs(thisMonthStart) ||
-                    date.isAfter(thisMonthStart)) &&
-                date.isBefore(nextMonthStart);
-          }).toList();
-          tabData.add(filteredThisMonth);
-
-          // Future
-          tabTitles.add('Future');
-          final filteredFuture = allTransactions.where((tx) {
-            return tx.transactionDate.isAtSameMomentAs(nextMonthStart) ||
-                tx.transactionDate.isAfter(nextMonthStart);
-          }).toList();
-          tabData.add(filteredFuture);
+        load: () => _viewModel.watchPastMonths(current),
+        builder: (context, history) {
+          final pastMonths = history.isEmpty
+              ? [DateTime(now.year, now.month - 1)]
+              : history;
+          final periods = [
+            ...pastMonths,
+            current,
+            DateTime(now.year, now.month + 1),
+          ];
+          final format = DateFormat('MM/yyyy');
+          final tabTitles = [
+            ...pastMonths.map(format.format),
+            'This Month',
+            'Future',
+          ];
+          final thisMonthIndex = pastMonths.length;
 
           return DefaultTabController(
             // Dùng một ObjectKey dựa trên độ dài titles để tránh lỗi rebuild sai index
@@ -118,15 +75,20 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 Expanded(
                   child: TabBarView(
                     children: List.generate(tabTitles.length, (index) {
-                      // Fix: set isFuture chính xác cho tab Future ở vị trí cuối cùng
-                      final isFutureTab = index == tabTitles.length - 1;
-                      return TransactionsTabContent(
-                        key: ValueKey('${tabTitles[index]}_$index'),
-                        transactions: tabData[index],
-                        walletsStream: _walletsViewModel.walletsStream,
-                        isFuture: isFutureTab,
-                        // Ẩn summary card nếu là tab Future theo logic của bạn
-                        showSummary: !isFutureTab,
+                      final future = index == periods.length - 1;
+                      final start = periods[index];
+                      return LiveData<List<TransactionViewData>>(
+                        key: ValueKey(start),
+                        label: 'transactions',
+                        load: () =>
+                            _viewModel.watchPeriod(start, future: future),
+                        builder: (context, rows) => TransactionsTabContent(
+                          key: PageStorageKey(start),
+                          transactions: rows,
+                          walletsStream: _walletsViewModel.walletsStream,
+                          isFuture: future,
+                          showSummary: !future,
+                        ),
                       );
                     }),
                   ),

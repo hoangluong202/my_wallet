@@ -3,6 +3,7 @@ import '../../presentation/form/transaction_payload.dart';
 
 abstract class TransactionRepository {
   Future<List<Transaction>> getAllTransactions();
+  Stream<List<DateTime>> watchTransactionMonths();
   Stream<List<Transaction>> watchAllTransactions();
   Stream<List<Transaction>> watchTransactionsByCategoryTree(
     String categoryName,
@@ -17,7 +18,7 @@ abstract class TransactionRepository {
   );
   Stream<List<Transaction>> watchTransactionsByDateRange(
     DateTime startDate,
-    DateTime endDate,
+    DateTime? endDate,
   );
   Future<String> createTransaction(TransactionPayload transaction);
   Future<void> updateTransaction(TransactionPayload transaction);
