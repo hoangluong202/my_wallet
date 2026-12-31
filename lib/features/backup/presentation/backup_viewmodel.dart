@@ -1,3 +1,4 @@
+import '../domain/transaction_review.dart';
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
@@ -45,8 +46,27 @@ class BackupViewModel extends ChangeNotifier {
     hasRecovery = await files.hasRecovery();
   });
 
-  Future<void> export({Rect? origin}) => run(() async {
-    final data = await repo.snapshot();
+  Future<void> export({
+    Rect? origin,
+    Future<Map<String, TransactionCorrection>?> Function(
+      BackupData,
+      List<TransactionIssue>,
+    )?
+    review,
+  }) => run(() async {
+    var data = await repo.snapshot();
+    if (_disposed) return;
+    final issues = data.transactionIssues;
+    if (issues.isNotEmpty) {
+      if (review == null) {
+        throw FormatException(
+          'Cannot create backup. Check transaction: ${issues.first.description}.',
+        );
+      }
+      final fixes = await review(data, issues);
+      if (_disposed || fixes == null) return;
+      data = data.correctedCopy(fixes);
+    }
     final name =
         'MyWallet_${DateFormat('yyyy-MM-dd_HHmmss').format(data.createdAt.toLocal())}.mywallet';
     final bytes = data.encode();
@@ -54,7 +74,9 @@ class BackupViewModel extends ChangeNotifier {
       await files.share(name, bytes, origin);
     } else if (await files.save(name, bytes, data.createdAt)) {
       lastSaved = data.createdAt;
-      message = 'Backup saved.';
+      message = issues.isEmpty
+          ? 'Backup saved.'
+          : 'Backup saved with corrections. Local data is unchanged.';
     }
   });
 

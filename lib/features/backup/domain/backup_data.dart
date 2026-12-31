@@ -193,11 +193,14 @@ class BackupData {
       }
     }
     for (final t in transactions) {
+      require(t.amount > 0, 'A transaction has an invalid amount.');
       require(
-        t.amount > 0 &&
-            walletIds.contains(t.walletId) &&
-            cats.containsKey(t.categoryId),
-        'Check transaction amounts and wallet or category links.',
+        walletIds.contains(t.walletId),
+        'A transaction is missing its wallet.',
+      );
+      require(
+        cats.containsKey(t.categoryId),
+        'A transaction is missing its category.',
       );
     }
     for (final a in balanceAdjustments) {

@@ -1,3 +1,4 @@
+import 'transaction_review_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/di/injector.dart';
@@ -88,6 +89,13 @@ class _BackupPageState extends State<BackupPage> {
         false;
   }
 
+  void exportBackup([Rect? origin]) {
+    vm.export(
+      origin: origin,
+      review: (data, issues) => reviewTransactions(context, data, issues),
+    );
+  }
+
   void restored() {
     ScaffoldMessenger.of(
       context,
@@ -161,7 +169,7 @@ class _BackupPageState extends State<BackupPage> {
                         ),
                         const SizedBox(height: 16),
                         FilledButton.icon(
-                          onPressed: vm.busy ? null : () => vm.export(),
+                          onPressed: vm.busy ? null : () => exportBackup(),
                           icon: const Icon(Icons.save_alt),
                           label: const Text('Save backup'),
                         ),
@@ -172,10 +180,8 @@ class _BackupPageState extends State<BackupPage> {
                                 : () {
                                     final box =
                                         button.findRenderObject()! as RenderBox;
-                                    vm.export(
-                                      origin:
-                                          box.localToGlobal(Offset.zero) &
-                                          box.size,
+                                    exportBackup(
+                                      box.localToGlobal(Offset.zero) & box.size,
                                     );
                                   },
                             icon: const Icon(Icons.share_outlined),

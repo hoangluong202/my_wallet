@@ -13,6 +13,8 @@ import 'package:my_wallet/database/app_database.dart';
 import 'package:my_wallet/features/backup/data/backup_repository.dart';
 import 'package:my_wallet/features/backup/domain/backup_data.dart';
 
+import 'package:my_wallet/features/backup/domain/transaction_review.dart';
+
 void main() {
   late AppDatabase db;
   late BackupRepository repo;
@@ -244,6 +246,99 @@ void main() {
     },
   );
 
+  test(
+    'review fixes only invalid fields in the export and keeps the source intact',
+    () async {
+      await db.customStatement('PRAGMA foreign_keys = OFF');
+      await db.customStatement('PRAGMA ignore_check_constraints = ON');
+      await db.customStatement(
+        "UPDATE transactions SET wallet_id='lost',amount=0 WHERE id='x'",
+      );
+      await db.customStatement(
+        "UPDATE transactions SET category_id='lost' WHERE id='y'",
+      );
+      final original = await repo.snapshot();
+      final files = _Files();
+      final vm = BackupViewModel(repo, files);
+      addTearDown(vm.dispose);
+      await vm.export(
+        review: (data, issues) async {
+          expect(
+            issues.map((issue) => issue.description),
+            unorderedEquals([
+              'invalid amount, missing wallet',
+              'missing category',
+            ]),
+          );
+          return null;
+        },
+      );
+      expect(files.selected, isNull);
+      await vm.export(
+        review: (data, issues) async => {
+          'x': (walletId: 'w', categoryId: 'c', amount: 200),
+          'y': (walletId: null, categoryId: 'c', amount: 500),
+        },
+      );
+      expect(
+        repo.preview(files.selected!).contentDigest,
+        original.correctedCopy({
+          'x': (walletId: 'w', categoryId: null, amount: 200),
+          'y': (walletId: null, categoryId: 'c', amount: null),
+        }).contentDigest,
+      );
+      expect(
+        repo.preview(files.selected!).transactions,
+        repo.preview(bytes).transactions,
+      );
+      expect(repo.preview(files.selected!).wallets.single.balance, 55);
+      expect((await repo.snapshot()).records, original.records);
+    },
+  );
+
+  testWidgets('save requires an explicit choice for a missing wallet', (
+    tester,
+  ) async {
+    final data = repo.preview(bytes);
+    final broken = BackupData(
+      createdAt: data.createdAt,
+      databaseVersion: data.databaseVersion,
+      categories: data.categories,
+      wallets: data.wallets,
+      budgets: data.budgets,
+      budgetRevisions: data.budgetRevisions,
+      debtObligations: data.debtObligations,
+      debtRepayments: data.debtRepayments,
+      balanceAdjustments: data.balanceAdjustments,
+      transactions: data.transactions
+          .map((t) => t.id == 'x' ? t.copyWith(walletId: 'missing') : t)
+          .toList(),
+    );
+    final files = _Files();
+    getIt.registerFactory(
+      () => BackupViewModel(_PreviewRepo(db, broken), files),
+    );
+    addTearDown(() => getIt.reset());
+    await tester.pumpWidget(const MaterialApp(home: BackupPage()));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save backup'));
+    await tester.tap(find.text('Save backup'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('missing wallet'), findsOneWidget);
+    await tester.tap(find.text('Use in export'));
+    await tester.pump();
+    expect(files.selected, isNull);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Ví chính (archived)').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Use in export'));
+    await tester.pumpAndSettle();
+    expect(repo.preview(files.selected!).records, data.records);
+  });
   testWidgets(
     'phone preview warns before replacement and cancel leaves data alone',
     (tester) async {
