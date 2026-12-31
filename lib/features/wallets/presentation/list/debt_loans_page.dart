@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/list_feedback.dart';
 import 'package:get_it/get_it.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -19,7 +20,6 @@ class DebtLoansPage extends StatefulWidget {
 class _DebtLoansPageState extends State<DebtLoansPage> {
   late final DebtLoansViewModel _viewModel =
       GetIt.instance<DebtLoansViewModel>();
-  late final _obligations = _viewModel.loadObligations();
 
   @override
   void dispose() {
@@ -30,16 +30,17 @@ class _DebtLoansPageState extends State<DebtLoansPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Debts and loans')),
-    body: StreamBuilder<List<DebtObligation>>(
-      stream: _obligations,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) return Center(child: Text('${snapshot.error}'));
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final items = snapshot.data!;
+    body: LiveData<List<DebtObligation>>(
+      label: 'debts and loans',
+      load: _viewModel.loadObligations,
+      builder: (context, items) {
         if (items.isEmpty) {
-          return const Center(child: Text('No debts or loans recorded'));
+          return const ListFeedback(
+            icon: Icons.handshake_outlined,
+            title: 'No debts or loans recorded',
+            message:
+                'Add a Debt transaction when you borrow money or a Loan transaction when you lend it. Track repayments here.',
+          );
         }
         return ListView.builder(
           padding: const EdgeInsets.all(16),

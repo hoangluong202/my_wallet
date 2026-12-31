@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../categories/domain/category.dart';
 import '../../../../transactions/presentation/model/transaction_view_data.dart';
 import '../../../../budget/presentation/model/budget_view_data.dart';
+import '../../../../../core/widgets/list_feedback.dart';
 import 'home_card_skeleton.dart';
 
 class MonthlySpendingComparisonCard extends StatelessWidget {
@@ -12,8 +13,8 @@ class MonthlySpendingComparisonCard extends StatelessWidget {
     required this.budgetsStream,
   });
 
-  final Stream<List<TransactionViewData>> transactionsStream;
-  final Stream<List<BudgetViewData>> budgetsStream;
+  final Stream<List<TransactionViewData>> Function() transactionsStream;
+  final Stream<List<BudgetViewData>> Function() budgetsStream;
 
   @override
   Widget build(BuildContext context) {
@@ -26,14 +27,12 @@ class MonthlySpendingComparisonCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.grey.shade200),
         ),
-        child: StreamBuilder<List<TransactionViewData>>(
-          stream: transactionsStream,
-          builder: (context, snapshot) {
-            if (!snapshot.hasData) {
-              return const _CardLoadingState();
-            }
-
-            final comparison = _calculateComparison(snapshot.data!);
+        child: LiveData<List<TransactionViewData>>(
+          label: 'monthly spending',
+          load: transactionsStream,
+          loading: const _CardLoadingState(),
+          builder: (context, transactions) {
+            final comparison = _calculateComparison(transactions);
             final difference = comparison.current - comparison.previous;
             final isHigher = difference > 0;
             final isEqual = difference == 0;
@@ -49,16 +48,12 @@ class MonthlySpendingComparisonCard extends StatelessWidget {
                 ? Icons.remove_rounded
                 : Icons.arrow_downward_rounded;
 
-            return StreamBuilder<List<BudgetViewData>>(
-              stream: budgetsStream,
-              builder: (context, budgetSnapshot) {
-                if (!budgetSnapshot.hasData) {
-                  return const _CardLoadingState();
-                }
-
-                final monthlyBudget = _calculateMonthlyBudget(
-                  budgetSnapshot.data!,
-                );
+            return LiveData<List<BudgetViewData>>(
+              label: 'monthly budget',
+              load: budgetsStream,
+              loading: const _CardLoadingState(),
+              builder: (context, budgets) {
+                final monthlyBudget = _calculateMonthlyBudget(budgets);
                 final hasBudget = monthlyBudget > 0;
                 final remaining = monthlyBudget - comparison.current;
                 final isOverBudget = hasBudget && remaining < 0;

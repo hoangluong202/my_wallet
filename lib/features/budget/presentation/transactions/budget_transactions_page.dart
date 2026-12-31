@@ -19,9 +19,8 @@ class BudgetTransactionsPage extends StatelessWidget {
       categoryColor: budget.categoryColor,
       startDate: budget.startDate,
       endDate: budget.endDate,
-      transactionsStream: getIt<BudgetViewModel>().watchBudgetTransactions(
-        budget,
-      ),
+      transactionsStream: () =>
+          getIt<BudgetViewModel>().watchBudgetTransactions(budget),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/date_formatter.dart';
+import '../../../../core/widgets/list_feedback.dart';
 import '../detail/transaction_details_page.dart';
 import '../model/transaction_view_data.dart';
 import 'transaction_date_groups.dart';
@@ -25,7 +26,7 @@ class TransactionCollectionPage extends StatelessWidget {
   final Color categoryColor;
   final DateTime startDate;
   final DateTime endDate;
-  final Stream<List<TransactionViewData>> transactionsStream;
+  final Stream<List<TransactionViewData>> Function() transactionsStream;
   final bool groupByCategory;
 
   @override
@@ -44,26 +45,16 @@ class TransactionCollectionPage extends StatelessWidget {
               endDate: endDate,
             ),
             Expanded(
-              child: StreamBuilder<List<TransactionViewData>>(
-                stream: transactionsStream,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Text(
-                        'Error: ${snapshot.error}',
-                        style: const TextStyle(color: Colors.red),
-                      ),
-                    );
-                  }
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  final transactions = snapshot.data!;
+              child: LiveData<List<TransactionViewData>>(
+                label: 'transactions',
+                load: transactionsStream,
+                builder: (context, transactions) {
                   if (transactions.isEmpty) {
-                    return _EmptyState(
-                      categoryName: categoryName,
-                      startDate: startDate,
-                      endDate: endDate,
+                    return ListFeedback(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'No transactions',
+                      message:
+                          'No transactions for "$categoryName" from ${DateFormatter.formatDate(startDate)} to ${DateFormatter.formatDate(endDate)}.',
                     );
                   }
                   return ListView(
@@ -221,51 +212,6 @@ class _InfoChip extends StatelessWidget {
         fontSize: 12,
         color: Colors.grey.shade700,
         fontWeight: FontWeight.w500,
-      ),
-    ),
-  );
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.categoryName,
-    required this.startDate,
-    required this.endDate,
-  });
-  final String categoryName;
-  final DateTime startDate;
-  final DateTime endDate;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 64,
-            color: Colors.grey.shade300,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No transactions',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey.shade600,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'No transactions found for "$categoryName" between\n'
-            '${DateFormatter.formatDate(startDate)} and '
-            '${DateFormatter.formatDate(endDate)}.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
-          ),
-        ],
       ),
     ),
   );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/list_feedback.dart';
 import '../../../../core/di/injector.dart';
 import '../../../../core/widgets/header/detail_header.dart';
 import 'wallets_viewmodel.dart';
@@ -41,17 +42,11 @@ class _WalletsPageState extends State<WalletsPage> {
               onBack: () => Navigator.pop(context),
             ),
             Expanded(
-              child: StreamBuilder<List<WalletViewData>>(
-                stream: _viewModel.walletsStream,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return Center(child: Text('Error: ${snapshot.error}'));
-                  }
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  final wallets = snapshot.data!;
+              child: LiveData<List<WalletViewData>>(
+                label: 'wallets',
+                load: () => _viewModel.walletsStream,
+                builder: (context, wallets) {
+                  if (wallets.isEmpty) return _buildEmptyState();
                   final totalBalance = wallets.fold<int>(
                     0,
                     (sum, wallet) => sum + wallet.balance,
@@ -84,15 +79,12 @@ class _WalletsPageState extends State<WalletsPage> {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      if (wallets.isEmpty)
-                        _buildEmptyState()
-                      else
-                        ...wallets.map(
-                          (wallet) => WalletCard(
-                            wallet: wallet,
-                            onTap: () => _onWalletTap(wallet),
-                          ),
+                      ...wallets.map(
+                        (wallet) => WalletCard(
+                          wallet: wallet,
+                          onTap: () => _onWalletTap(wallet),
                         ),
+                      ),
                     ],
                   );
                 },
@@ -111,40 +103,14 @@ class _WalletsPageState extends State<WalletsPage> {
     );
   }
 
-  Widget _buildEmptyState() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 52, horizontal: 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.account_balance_wallet_outlined,
-            size: 52,
-            color: Colors.grey.shade400,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No wallets yet',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey.shade600,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Tap the + button to add your first wallet',
-            style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildEmptyState() => ListFeedback(
+    icon: Icons.account_balance_wallet_outlined,
+    title: 'No wallets yet',
+    message:
+        'Create a wallet for cash or a bank account to start tracking transactions.',
+    action: 'Add wallet',
+    onAction: _onAddWallet,
+  );
 
   void _onWalletTap(WalletViewData wallet) {
     Navigator.push(

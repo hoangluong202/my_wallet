@@ -9,6 +9,42 @@ import 'package:my_wallet/features/categories/domain/category.dart';
 import 'package:my_wallet/features/transactions/presentation/model/transaction_view_data.dart';
 
 void main() {
+  testWidgets(
+    'budget errors replace the skeleton and retry only the budget query',
+    (tester) async {
+      var budgets = 0;
+      var transactions = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: MonthlySpendingComparisonCard(
+                transactionsStream: () {
+                  transactions++;
+                  return Stream.value(const []);
+                },
+                budgetsStream: () {
+                  budgets++;
+                  return budgets == 1
+                      ? Stream.error(StateError('private details'))
+                      : Stream.value(const []);
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Could not load monthly budget'), findsOneWidget);
+      expect(find.byType(HomeCardSkeleton), findsNothing);
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('No budget set for this month'), findsOneWidget);
+      expect(budgets, 2);
+      expect(transactions, 1);
+    },
+  );
+
   testWidgets('waits for transactions and budgets before showing budget data', (
     tester,
   ) async {
@@ -21,8 +57,8 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: MonthlySpendingComparisonCard(
-            transactionsStream: transactions.stream,
-            budgetsStream: budgets.stream,
+            transactionsStream: () => transactions.stream,
+            budgetsStream: () => budgets.stream,
           ),
         ),
       ),

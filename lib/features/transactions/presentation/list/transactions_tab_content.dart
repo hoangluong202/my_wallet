@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/list_feedback.dart';
 import 'package:my_wallet/core/utils/currency_formatter.dart';
 import '../model/transaction_view_data.dart';
 import '../detail/transaction_details_page.dart';
@@ -223,39 +224,13 @@ class _TransactionsTabContentState extends State<TransactionsTabContent>
     );
   }
 
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.grey.shade100,
-            ),
-            child: Icon(
-              Icons.receipt_long,
-              size: 56,
-              color: Colors.grey.shade400,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'No transactions',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey.shade700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'No transactions found for this period',
-            style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildEmptyState() => ListFeedback(
+    icon: Icons.receipt_long_outlined,
+    title: widget.isFuture
+        ? 'No upcoming transactions'
+        : 'No transactions for this month',
+    message: widget.isFuture
+        ? 'Transactions dated after this month will appear here.'
+        : 'Use the + button to record a transaction. Check the date before saving.',
+  );
 }

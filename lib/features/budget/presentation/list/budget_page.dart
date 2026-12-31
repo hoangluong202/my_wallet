@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../../../../core/widgets/list_feedback.dart';
 import '../../../../core/di/injector.dart';
 import '../../../../core/widgets/month_picker_bottom_sheet.dart';
 import '../form/add_budget_page.dart';
@@ -6,8 +8,6 @@ import '../detail/budget_detail_page.dart';
 import '../model/budget_view_data.dart';
 import '../viewmodel/budget_viewmodel.dart';
 import 'widgets/budget_card.dart';
-import 'widgets/budget_empty_state.dart';
-import 'widgets/budget_error_view.dart';
 import 'widgets/budget_header.dart';
 import 'widgets/monthly_summary_card.dart';
 
@@ -26,6 +26,15 @@ class _BudgetPageState extends State<BudgetPage> {
   void initState() {
     super.initState();
     _viewModel = getIt<BudgetViewModel>();
+  }
+
+  void _addBudget() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddBudgetPage(initialStartDate: _selectedMonth),
+      ),
+    );
   }
 
   void _prevMonth() => setState(() {
@@ -49,7 +58,6 @@ class _BudgetPageState extends State<BudgetPage> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final monthBudgets = _viewModel.watchAllBudgets(_selectedMonth);
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
@@ -61,29 +69,16 @@ class _BudgetPageState extends State<BudgetPage> {
             onPrev: _prevMonth,
             onNext: _nextMonth,
             onMonthTap: _pickMonth,
-            onAdd: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => AddBudgetPage(initialStartDate: _selectedMonth),
-              ),
-            ),
+            onAdd: _addBudget,
           ),
 
           // List + monthly summary
           Expanded(
-            child: StreamBuilder<List<BudgetViewData>>(
-              stream: monthBudgets,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                if (snapshot.hasError) {
-                  return BudgetErrorView(error: snapshot.error);
-                }
-
-                final budgets = snapshot.data ?? [];
-
+            child: LiveData<List<BudgetViewData>>(
+              key: ValueKey(_selectedMonth),
+              label: 'budgets',
+              load: () => _viewModel.watchAllBudgets(_selectedMonth),
+              builder: (context, budgets) {
                 return ListView(
                   padding: EdgeInsets.zero,
                   children: [
@@ -92,7 +87,15 @@ class _BudgetPageState extends State<BudgetPage> {
 
                     // ── Budget list ───────────────────────────────────────
                     if (budgets.isEmpty)
-                      const BudgetEmptyState()
+                      ListFeedback(
+                        icon: Icons.pie_chart_outline,
+                        title:
+                            'Plan spending for ${DateFormat.yMMMM().format(_selectedMonth)}',
+                        message:
+                            'Choose an expense category and set a spending limit.',
+                        action: 'Add budget',
+                        onAction: _addBudget,
+                      )
                     else
                       ...List.generate(budgets.length, (i) {
                         final budget = budgets[i];

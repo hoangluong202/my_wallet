@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/list_feedback.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/di/injector.dart';
 import 'transactions_tab_content.dart';
@@ -51,18 +52,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: StreamBuilder<List<TransactionViewData>>(
-        stream: _viewModel.watchAllTransactions(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          }
-
-          final allTransactions = snapshot.data ?? [];
+      body: LiveData<List<TransactionViewData>>(
+        label: 'transactions',
+        load: _viewModel.watchAllTransactions,
+        builder: (context, allTransactions) {
           final now = DateTime.now();
           final thisMonthStart = DateTime(now.year, now.month, 1);
           final nextMonthStart = DateTime(now.year, now.month + 1, 1);

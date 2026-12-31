@@ -113,6 +113,8 @@ class _CategoriesPageState extends State<CategoriesPage>
                 controller: _tabController,
                 children: _types.map((type) {
                   return CategoryList(
+                    key: ValueKey(type),
+                    onAdd: () => _onAddCategory(type),
                     type: type,
                     viewModel: _viewModel,
                     onEdit: _onEditCategory,

@@ -36,10 +36,8 @@ class _HomePageState extends State<HomePage> {
           switch (index) {
             case 0:
               return MonthlySpendingComparisonCard(
-                transactionsStream: _transactionsViewModel
-                    .watchAllTransactions(),
-                budgetsStream: getIt<BudgetViewModel>()
-                    .watchBudgetDefinitions(),
+                transactionsStream: _transactionsViewModel.watchAllTransactions,
+                budgetsStream: getIt<BudgetViewModel>().watchBudgetDefinitions,
               );
             case 1:
               return const SizedBox(height: 12);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../../categories/domain/category.dart';
 import '../../../../transactions/presentation/model/transaction_view_data.dart';
 import '../../../../transactions/presentation/viewmodel/transactions_viewmodel.dart';
+import '../../../../../core/widgets/list_feedback.dart';
 import 'home_card_skeleton.dart';
 
 class DailyIncomeExpenseChart extends StatelessWidget {
@@ -32,16 +33,11 @@ class DailyIncomeExpenseChart extends StatelessWidget {
             ),
           ],
         ),
-        child: StreamBuilder<List<TransactionViewData>>(
-          stream: transactionsViewModel.watchAllTransactions(),
-          builder: (context, snapshot) {
-            if (!snapshot.hasData) {
-              return const HomeCardSkeleton(
-                type: HomeCardSkeletonType.barChart,
-              );
-            }
-
-            final transactions = snapshot.data!;
+        child: LiveData<List<TransactionViewData>>(
+          label: 'income and expenses',
+          load: () => transactionsViewModel.watchAllTransactions(),
+          loading: const HomeCardSkeleton(type: HomeCardSkeletonType.barChart),
+          builder: (context, transactions) {
             final now = DateTime.now();
             final transactionMonths = transactions
                 .map(

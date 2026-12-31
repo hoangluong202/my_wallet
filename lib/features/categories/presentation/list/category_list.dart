@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/list_feedback.dart';
 import '../../domain/category.dart';
 import 'categories_viewmodel.dart';
-import './category_empty_state.dart';
+
 import '../model/category_view_data.dart';
 import 'category_tree_card.dart';
 
 class CategoryList extends StatelessWidget {
   final CategoryType type;
+  final VoidCallback onAdd;
   final CategoriesViewModel viewModel;
   final ValueChanged<CategoryViewData> onEdit;
   final Future<void> Function(CategoryViewData) onDelete;
@@ -14,6 +16,7 @@ class CategoryList extends StatelessWidget {
   const CategoryList({
     super.key,
     required this.type,
+    required this.onAdd,
     required this.viewModel,
     required this.onEdit,
     required this.onDelete,
@@ -21,41 +24,23 @@ class CategoryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<CategoryViewData>>(
-      stream: viewModel.categoriesStream,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (snapshot.hasError) {
-          return _buildErrorState(snapshot.error.toString());
-        }
-
-        final categories = snapshot.data ?? [];
+    return LiveData<List<CategoryViewData>>(
+      label: 'categories',
+      load: () => viewModel.categoriesStream,
+      builder: (context, categories) {
         final items = categories.where((c) => c.type == type).toList();
 
         return items.isEmpty
-            ? CategoryEmptyState(type: type)
+            ? ListFeedback(
+                icon: Icons.category_outlined,
+                title: 'No ${type.name} categories yet',
+                message:
+                    'Create a category to group your ${type.name} transactions.',
+                action: 'Add category',
+                onAction: onAdd,
+              )
             : _buildCategoriesList(context, items);
       },
-    );
-  }
-
-  Widget _buildErrorState(String error) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error_outline, size: 48, color: Colors.red.shade300),
-          const SizedBox(height: 16),
-          Text(
-            'Error: $error',
-            style: const TextStyle(color: Colors.red, fontSize: 14),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
     );
   }
 
@@ -68,7 +53,7 @@ class CategoryList extends StatelessWidget {
         .toList();
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 88),
       itemCount: parentCategories.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {

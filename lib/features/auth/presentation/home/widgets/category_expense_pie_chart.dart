@@ -5,6 +5,7 @@ import '../../../../../core/widgets/month_picker_bottom_sheet.dart';
 import '../../../../transactions/presentation/list/transaction_collection_page.dart';
 import '../../../../transactions/presentation/viewmodel/transactions_viewmodel.dart';
 import 'category_expense_list_item.dart';
+import '../../../../../core/widgets/list_feedback.dart';
 import 'home_card_skeleton.dart';
 
 class CategoryExpensePieChart extends StatelessWidget {
@@ -37,47 +38,26 @@ class CategoryExpensePieChart extends StatelessWidget {
             ),
           ],
         ),
-        child: StreamBuilder<Map<String, int>>(
-          stream: transactionsViewModel.watchCategoryExpensesByMonth(
+        child: LiveData<Map<String, int>>(
+          key: ValueKey(selectedMonth),
+          label: 'expenses by category',
+          load: () => transactionsViewModel.watchCategoryExpensesByMonth(
             selectedMonth.year,
             selectedMonth.month,
           ),
-          builder: (context, snapshot) {
-            if (!snapshot.hasData) {
-              return const HomeCardSkeleton(
-                type: HomeCardSkeletonType.category,
-              );
-            }
-
-            final categoryExpenses = snapshot.data!;
-
+          loading: const HomeCardSkeleton(type: HomeCardSkeletonType.category),
+          builder: (context, categoryExpenses) {
             if (categoryExpenses.isEmpty) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildHeader(context),
-                  const SizedBox(height: 40),
-                  Center(
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.inbox_outlined,
-                          size: 64,
-                          color: Colors.grey.shade400,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No expense data',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.grey.shade600,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
+                  const ListFeedback(
+                    icon: Icons.pie_chart_outline,
+                    title: 'No expense data',
+                    message:
+                        'Add an expense or choose another month to see spending by category.',
                   ),
-                  const SizedBox(height: 40),
                 ],
               );
             }
@@ -322,8 +302,8 @@ class CategoryExpensePieChart extends StatelessWidget {
           categoryColor: categoryColor,
           startDate: startDate,
           endDate: endDate,
-          transactionsStream: transactionsViewModel
-              .watchCategoryTransactionsByMonth(
+          transactionsStream: () =>
+              transactionsViewModel.watchCategoryTransactionsByMonth(
                 categoryName,
                 selectedMonth.year,
                 selectedMonth.month,

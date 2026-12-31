@@ -242,3 +242,13 @@ File MyWallet_yyyy-MM-dd_HHmmss.mywallet dùng JSON UTF-8, format my_wallet_back
 
 - Chạy flutter pub get, sinh DAO Drift như Phase 8, chạy flutter analyze và flutter test. test/backup_test.dart kiểm tra tám nhóm dữ liệu, bản dự phòng, hủy, lỗi định dạng, sai quan hệ và rollback khi SQLite lỗi.
 - Trên Android/iOS, lưu khi offline, hủy hộp thoại, chia sẻ, chuyển file sang thiết bị khác, kiểm tra preview rồi thay thế trên dữ liệu thử nghiệm. Đối chiếu số dư, tổng thu chi, ngân sách và dư nợ sau khởi động lại. Khôi phục bản dự phòng để đối chiếu dữ liệu trước đó.
+
+## 16. Phase 10 — Trạng thái giao diện và xử lý lỗi
+
+Bắt đầu từ feature/phase-9-backup tại e517334. Giữ nguyên dữ liệu và quy tắc tài chính của Phase 7–9.
+
+- Ví, danh mục và ngân sách trống có nút mở form tạo mới. Danh mục giữ loại đang chọn. Ngân sách giữ tháng đang xem.
+- Giao dịch phân biệt tháng trống với thời gian tương lai. Danh sách theo danh mục hoặc ngân sách hiển thị khoảng ngày đã lọc. Vay nợ hướng dẫn cách ghi nhận khoản đầu tiên.
+- Dashboard và các danh sách dùng LiveData để phân biệt đang tải, tải thất bại và kết quả hợp lệ. Khi lỗi, người dùng có thể tải lại truy vấn mà không phải mở lại trang. Không đưa lỗi kỹ thuật vào nội dung hiển thị. Khi điều kiện truy vấn đổi, đổi key theo điều kiện đó để lấy dữ liệu mới.
+- Kiểm thử tự động trong test/list_feedback_test.dart và test/monthly_spending_comparison_card_test.dart bao gồm thao tác thử lại, chữ lớn trên màn hình thấp, mở form và giữ bộ lọc.
+- Kiểm tra thiết bị thật với tài khoản chưa có dữ liệu, sau khi tạo bản ghi đầu tiên và sau khi khôi phục file Phase 9. Đổi tháng, đổi tab và kiểm tra phần nội dung cuối danh sách khi tăng cỡ chữ.
