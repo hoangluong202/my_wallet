@@ -152,6 +152,10 @@ class _BackupPageState extends State<BackupPage> {
                             ),
                           ),
                         const SizedBox(height: 18),
+                        if ((vm.current?.excludedRevisions ?? 0) > 0)
+                          Text(
+                            'Excluded revisions for deleted budgets: ${vm.current!.excludedRevisions}. Your local data is unchanged.',
+                          ),
                         const Text(
                           'Backups are not encrypted. Anyone with the file can read your financial data. Save or share it only in a secure location.',
                         ),

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:my_wallet/core/di/injector.dart';
+import 'package:my_wallet/features/categories/data/repositories/categories_repository_impl.dart';
 import 'package:my_wallet/features/backup/presentation/backup_page.dart';
 import 'package:my_wallet/features/backup/data/backup_files.dart';
 import 'package:my_wallet/features/backup/presentation/backup_viewmodel.dart';
@@ -43,6 +44,72 @@ void main() {
   tearDown(() async => db.close());
 
   test(
+    'export handles revision left by an old deleted budget without changing SQLite',
+    () async {
+      await db.customStatement('PRAGMA foreign_keys = OFF');
+      await db.customStatement(
+        "INSERT INTO budget_revisions VALUES ('old','removed','a',100,300)",
+      );
+      final files = _Files();
+      final vm = BackupViewModel(repo, files);
+      addTearDown(vm.dispose);
+      await vm.export();
+      expect(vm.message, 'Backup saved.');
+      final data = repo.preview(files.selected!);
+      expect(data.budgetRevisions.single.id, 'e');
+      expect(data.wallets.single.balance, 55);
+      expect((await db.select(db.budgetRevisions).get()).length, 2);
+      expect((await repo.snapshot()).excludedRevisions, 1);
+      late Uint8List recovery;
+      await repo.restore(bytes, (copy) async {
+        recovery = copy;
+      });
+      expect(repo.preview(recovery).contentDigest, data.contentDigest);
+    },
+  );
+
+  test(
+    'deleting a budget also removes its revisions without SQLite cascades',
+    () async {
+      await db.customStatement('PRAGMA foreign_keys = OFF');
+      await db.budgetDao.deleteBudget('d');
+      expect(await db.select(db.budgetRevisions).get(), isEmpty);
+    },
+  );
+
+  test(
+    'category deletion removes the linked budget and revisions with foreign keys off',
+    () async {
+      await db.customStatement('PRAGMA foreign_keys = OFF');
+      await db.customStatement(
+        "UPDATE categories SET parent_category_id=NULL WHERE id='b'",
+      );
+      await CategoriesRepositoryImpl(db).deleteCategory('a');
+      final data = repo.preview((await repo.snapshot()).encode());
+      expect(data.budgets, isEmpty);
+      expect(data.budgetRevisions, isEmpty);
+      expect(data.transactions, hasLength(2));
+    },
+  );
+
+  test(
+    'a broken transaction link blocks export with a specific local error',
+    () async {
+      await db.customStatement('PRAGMA foreign_keys = OFF');
+      await db.customStatement(
+        "UPDATE transactions SET wallet_id='missing' WHERE id='x'",
+      );
+      final files = _Files();
+      final vm = BackupViewModel(repo, files);
+      addTearDown(vm.dispose);
+      await vm.export();
+      expect(vm.message, contains('Check transaction'));
+      expect(files.selected, isNull);
+      expect(await db.select(db.transactions).get(), hasLength(2));
+    },
+  );
+
+  test(
     'round trip preserves all financial rows without replaying transactions',
     () async {
       expect(utf8.decode(bytes), isNot(contains('private@example.test')));
@@ -68,6 +135,7 @@ void main() {
     () async {
       for (final mutate in <void Function(dynamic)>[
         (m) => m['databaseVersion'] = 999,
+        (m) => m['data']['budgetRevisions'][0]['budgetId'] = 'removed',
         (m) => m['data'].remove('wallets'),
         (m) => m['data']['transactions'][0]['walletId'] = 'missing',
         (m) => m['data']['categories'][0]['parentCategoryId'] = 'b',

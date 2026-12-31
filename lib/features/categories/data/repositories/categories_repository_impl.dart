@@ -96,6 +96,14 @@ class CategoriesRepositoryImpl implements CategoriesRepository {
       );
     }
 
+    Future<void> removeCategoryAndBudgets() async {
+      final budgets = await _database.budgetDao.getBudgetsByCategory(id);
+      for (final budget in budgets) {
+        await _database.budgetDao.deleteBudget(budget.id);
+      }
+      await _database.categoryDao.deleteCategory(id);
+    }
+
     final transactionCount = await _database.transactionDao
         .countTransactionsByCategory(id);
 
@@ -122,12 +130,12 @@ class CategoriesRepositoryImpl implements CategoriesRepository {
           id,
           transferToCategoryId,
         );
-        await _database.categoryDao.deleteCategory(id);
+        await removeCategoryAndBudgets();
       });
       return;
     }
 
-    await _database.categoryDao.deleteCategory(id);
+    await _database.transaction(removeCategoryAndBudgets);
   }
 
   // NEW: Parent category methods

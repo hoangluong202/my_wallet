@@ -15,7 +15,9 @@ class BackupData {
   final List<DebtRepaymentData> debtRepayments;
   final List<BudgetData> budgets;
   final List<BudgetRevisionData> budgetRevisions;
+  final int excludedRevisions;
   BackupData({
+    this.excludedRevisions = 0,
     required this.createdAt,
     required this.databaseVersion,
     this.appVersion = '1.0.0+1',
@@ -152,11 +154,18 @@ class BackupData {
   }
 
   void validate() {
-    for (final rows in records.values) {
+    void require(bool valid, String reason) {
+      if (!valid) throw FormatException('Cannot create backup. $reason');
+    }
+
+    for (final entry in records.entries) {
       final ids = <String>{};
-      for (final row in rows) {
+      for (final row in entry.value) {
         final id = row['id'] as String;
-        check(id.trim().isNotEmpty && ids.add(id));
+        require(
+          id.trim().isNotEmpty && ids.add(id),
+          'Missing or duplicate ID in ${entry.key}.',
+        );
       }
     }
     final walletIds = wallets.map((w) => w.id).toSet();
@@ -165,49 +174,57 @@ class BackupData {
     final remaining = {for (final d in debtObligations) d.id: d.principal};
     final principals = <String>{};
     for (final w in wallets) {
-      check(w.name.runes.length >= 2);
+      require(w.name.runes.length >= 2, 'Check wallet names.');
     }
     for (final c in categories) {
-      check(
+      require(
         c.name.runes.length >= 2 &&
             const {'expense', 'income', 'loan', 'debt'}.contains(c.type),
+        'Check category names and types.',
       );
       if (c.parentCategoryId != null) {
         final parent = cats[c.parentCategoryId];
-        check(
+        require(
           parent != null &&
               parent.type == c.type &&
               parent.parentCategoryId == null,
+          'A category has an invalid parent.',
         );
       }
     }
     for (final t in transactions) {
-      check(
+      require(
         t.amount > 0 &&
             walletIds.contains(t.walletId) &&
             cats.containsKey(t.categoryId),
+        'Check transaction amounts and wallet or category links.',
       );
     }
     for (final a in balanceAdjustments) {
-      check(walletIds.contains(a.walletId) && a.deltaAmount != 0);
+      require(
+        walletIds.contains(a.walletId) && a.deltaAmount != 0,
+        'Check wallet adjustments.',
+      );
     }
     for (final d in debtObligations) {
       final t = tx[d.principalTransactionId];
-      check(
+      require(
         t != null &&
             principals.add(t.id) &&
             t.amount == d.principal &&
             (d.type == 'debt' || d.type == 'loan') &&
             cats[t.categoryId]?.type == d.type,
+        'A debt or loan has a missing or inconsistent principal transaction.',
       );
     }
     for (final r in debtRepayments) {
       final left = remaining[r.obligationId];
-      check(
+      require(
         walletIds.contains(r.walletId) &&
             left != null &&
             r.amount > 0 &&
             left >= r.amount,
+        'Check repayment amounts and linked wallets or debts.',
       );
       remaining[r.obligationId] = left! - r.amount;
     }
@@ -215,14 +232,15 @@ class BackupData {
     final periods = <(String, int)>{};
     final revised = <String>{};
     for (final b in budgets) {
-      check(
+      require(
         cats[b.categoryId]?.type == 'expense' &&
             b.estimatedAmount > 0 &&
             b.endDate.isAfter(b.startDate),
+        'Check budget categories, dates and amounts.',
       );
     }
     for (final r in budgetRevisions) {
-      check(
+      require(
         budgetIds.contains(r.budgetId) &&
             cats[r.categoryId]?.type == 'expense' &&
             r.amount > 0 &&
@@ -230,9 +248,13 @@ class BackupData {
               r.budgetId,
               r.effectiveMonth.millisecondsSinceEpoch ~/ 1000,
             )),
+        'Check budget revision dates, amounts and category links.',
       );
       revised.add(r.budgetId);
     }
-    check(revised.containsAll(budgetIds));
+    require(
+      revised.containsAll(budgetIds),
+      'A budget has no revision history.',
+    );
   }
 }

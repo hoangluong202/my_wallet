@@ -60,11 +60,16 @@ class BudgetDao extends DatabaseAccessor<AppDatabase> with _$BudgetDaoMixin {
     return update(budgets).replace(budget);
   }
 
-  Future<int> deleteBudget(String id) {
+  // Existing installations may have SQLite foreign key cascades disabled.
+  Future<int> deleteBudget(String id) => transaction(() async {
+    await (delete(
+      attachedDatabase.budgetRevisions,
+    )..where((r) => r.budgetId.equals(id))).go();
     return (delete(budgets)..where((t) => t.id.equals(id))).go();
-  }
+  });
 
-  Future<int> deleteAllBudgets() {
+  Future<int> deleteAllBudgets() => transaction(() async {
+    await delete(attachedDatabase.budgetRevisions).go();
     return delete(budgets).go();
-  }
+  });
 }
