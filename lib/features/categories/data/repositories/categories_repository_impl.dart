@@ -102,7 +102,7 @@ class CategoriesRepositoryImpl implements CategoriesRepository {
     if (transactionCount > 0) {
       if (transferToCategoryId == null || transferToCategoryId == id) {
         throw Exception(
-          'Please choose another category to transfer ${transactionCount} transaction${transactionCount > 1 ? 's' : ''} before deleting this category.',
+          'Please choose another category to transfer $transactionCount transaction${transactionCount > 1 ? 's' : ''} before deleting this category.',
         );
       }
 

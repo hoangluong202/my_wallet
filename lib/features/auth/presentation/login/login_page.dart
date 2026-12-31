@@ -55,7 +55,7 @@ class _LoginPageState extends State<LoginPage> {
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.2),
+                                  color: Colors.black.withValues(alpha: 0.2),
                                   blurRadius: 8,
                                   offset: const Offset(0, 4),
                                 ),
@@ -94,7 +94,7 @@ class _LoginPageState extends State<LoginPage> {
                         borderRadius: BorderRadius.circular(20),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.15),
+                            color: Colors.black.withValues(alpha: 0.15),
                             blurRadius: 12,
                             offset: const Offset(0, 8),
                           ),
@@ -184,7 +184,7 @@ class _LoginPageState extends State<LoginPage> {
                                             height: 24,
                                             child: Image.network(
                                               'https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth_providers/google.svg',
-                                              errorBuilder: (_, __, ___) =>
+                                              errorBuilder: (_, _, _) =>
                                                   const Icon(Icons.login),
                                             ),
                                           ),

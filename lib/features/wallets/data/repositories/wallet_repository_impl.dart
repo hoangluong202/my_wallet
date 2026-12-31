@@ -78,7 +78,9 @@ class WalletRepositoryImpl implements WalletRepository {
   @override
   Future<String> createWallet(Wallet wallet) async {
     try {
-      await _database.walletDao.insertWallet(WalletModel.toCompanion(wallet));
+      await _database.walletDao.insertWallet(
+        WalletModel.toCompanion(wallet.copyWith(balance: 0)),
+      );
       return wallet.id;
     } catch (e) {
       throw Exception('Failed to create wallet: $e');

@@ -121,7 +121,7 @@ class CategoryHistoryPage extends StatelessWidget {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: category.color.withOpacity(0.2),
+                      color: category.color.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
@@ -228,10 +228,10 @@ class CategoryHistoryPage extends StatelessWidget {
                                   ],
                                 ),
                               );
-                            }).toList(),
+                            }),
                           ],
                         );
-                      }).toList(),
+                      }),
                     ],
                   ),
                 ),

@@ -104,12 +104,12 @@ class _WalletPickerItem extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
           border: Border.all(
-            color: isSelected ? wallet.color : wallet.color.withOpacity(0.2),
+            color: isSelected ? wallet.color : wallet.color.withValues(alpha: 0.2),
             width: isSelected ? 2 : 1,
           ),
           borderRadius: BorderRadius.circular(12),
           color: isSelected
-              ? wallet.color.withOpacity(0.05)
+              ? wallet.color.withValues(alpha: 0.05)
               : Colors.transparent,
         ),
         child: Row(
@@ -117,7 +117,7 @@ class _WalletPickerItem extends StatelessWidget {
             // Icon
             CircleAvatar(
               radius: 18,
-              backgroundColor: wallet.color.withOpacity(0.2),
+              backgroundColor: wallet.color.withValues(alpha: 0.2),
               child: Icon(wallet.icon, color: wallet.color, size: 22),
             ),
             const SizedBox(width: 12),

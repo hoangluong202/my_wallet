@@ -201,6 +201,9 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
   @override
   Future<String> createTransaction(TransactionPayload transaction) async {
+    if (transaction.amount <= 0) {
+      throw ArgumentError.value(transaction.amount, 'amount', 'Must be positive');
+    }
     try {
       return await _database.transaction(() async {
         // 1. Insert transaction
@@ -266,6 +269,9 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
   @override
   Future<void> updateTransaction(TransactionPayload transaction) async {
+    if (transaction.amount <= 0) {
+      throw ArgumentError.value(transaction.amount, 'amount', 'Must be positive');
+    }
     try {
       await _database.transaction(() async {
         final oldTransactionData = await _database.transactionDao

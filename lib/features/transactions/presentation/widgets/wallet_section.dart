@@ -7,12 +7,14 @@ class WalletSection extends StatefulWidget {
   final String? selectedWalletId;
   final ValueChanged<String> onSelected;
   final bool showLabel;
+  final String? originalWalletId;
 
   const WalletSection({
     super.key,
     required this.wallets,
     required this.selectedWalletId,
     required this.onSelected,
+    this.originalWalletId,
     this.showLabel = false,
   });
 
@@ -25,11 +27,17 @@ class _WalletSectionState extends State<WalletSection> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedWallet = widget.wallets
+    final wallets = widget.wallets
+        .where(
+          (wallet) =>
+              !wallet.isArchived || wallet.id == widget.originalWalletId,
+        )
+        .toList();
+    final selectedWallet = wallets
         .where((wallet) => wallet.id == widget.selectedWalletId)
         .firstOrNull;
 
-    if (widget.wallets.isEmpty) {
+    if (wallets.isEmpty) {
       return Text(
         'No wallets available',
         style: TextStyle(color: Colors.grey.shade600),
@@ -70,7 +78,7 @@ class _WalletSectionState extends State<WalletSection> {
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: widget.wallets
+                      children: wallets
                           .map(
                             (wallet) => _WalletButton(
                               wallet: wallet,

@@ -209,3 +209,25 @@ Ghi nhận khi có giao dịch thật. Chỉ cần mô tả thao tác và điể
 - Nút xóa trên từng khoản yêu cầu xác nhận trước khi xóa cả giao dịch gốc và lịch sử. Mỗi ví được hoàn tác theo tổng biến động của chính ví đó, kể cả khi đã đổi ví của giao dịch gốc hoặc đã tất toán. Khi còn lịch sử, thao tác xóa trực tiếp ở Transactions hướng người dùng về Debts and loans.
 - Lịch sử hiển thị ví, thời gian, số tiền và ghi chú, sắp theo lần thanh toán mới nhất. Ví còn lịch sử thanh toán không thể bị xóa vĩnh viễn.
 - Bổ sung kiểm thử sửa và xóa từng lần, chuyển ví, số dư ví đã lưu trữ, lỗi khi xóa giao dịch gốc và tổng thu chi. Không thay đổi schema.
+
+## 14. Phase 8 — Ổn định và kiểm thử hồi quy
+
+Đối chiếu với BUSINESS_RULES.md và các rủi ro trong GAP_ANALYSIS.md. Các mô tả hiện trạng trong hai tài liệu đó phản ánh thời điểm khảo sát ban đầu.
+
+| Phạm vi | Tiêu chí kiểm tra | Test trong thư mục test/ |
+|---|---|---|
+| Ví và chuyển tiền | Ví mới luôn bắt đầu từ 0. Chuyển sang ví đã lưu trữ bị từ chối. Sau khôi phục, chuyển tiền có thể làm số dư âm. Điều chỉnh lưu chênh lệch và ghi chú. | wallet_repository_lifecycle_test.dart |
+| Nhập và sửa giao dịch | Ẩn ví đã lưu trữ, cho phép giữ ví gốc khi sửa. Đổi sang loại chưa có danh mục phải xóa lựa chọn cũ. | transaction_entry_test.dart |
+| Sổ giao dịch | Từ chối số tiền không dương. Nếu chuyển giao dịch sang ví đã lưu trữ thất bại, cả hai số dư và liên kết ví phải giữ nguyên. Kiểm tra sửa, xóa, hoàn trả và tổng hợp danh mục. | transaction_repository_balance_test.dart |
+| Ngân sách và nâng cấp | Ngân sách độc lập từng tháng theo Phase 7, chặn trùng ngân sách cha/con, kiểm tra nâng cấp từ schema 10 và 13 lên 14. | budget_repository_history_test.dart |
+| Khởi động | Vào màn hình chính khi chưa đăng nhập, kiểm tra bố cục trên màn hình nhỏ. | app_offline_startup_test.dart |
+
+### Cách chạy lại
+
+Sau khi lấy dependencies, chạy `dart run build_runner build --delete-conflicting-outputs` để sinh các DAO Drift chưa được theo dõi trong Git. Chạy `flutter analyze` và `flutter test`. Trên Linux, bảo đảm sqlite3 có thể nạp libsqlite3.so.
+
+### Cần xác minh trên thiết bị
+
+- Tắt mạng, mở ứng dụng, tạo giao dịch, đóng hẳn và mở lại. Đối chiếu lịch sử, số dư, dashboard và ngân sách với dữ liệu đã nhập.
+- Kiểm tra bản nâng cấp trên bản sao dữ liệu thật. Các bài test migration dùng dữ liệu mô phỏng.
+- Giữ Quick Entry của Phase 7, không tự chọn ví hoặc danh mục.

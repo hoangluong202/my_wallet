@@ -57,14 +57,82 @@ void main() {
   TransactionPayload payload({
     required int amount,
     String category = 'expense',
+    String walletId = 'wallet',
   }) => TransactionPayload(
     id: 'transaction',
     categoryId: category,
-    walletId: 'wallet',
+    walletId: walletId,
     amount: amount,
     transactionDate: now,
     createdAt: now,
     updatedAt: now,
+  );
+
+  test(
+    'moving an expense rolls back on archive and succeeds after restore',
+    () async {
+      await seed();
+      await database.walletDao.insertWallet(
+        WalletsCompanion.insert(
+          id: 'other',
+          name: 'Other',
+          iconCode: 1,
+          balance: const Value(100),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await repository.createTransaction(payload(amount: 250));
+      await database.walletDao.setArchived('other', true);
+      final moved = payload(amount: 300, walletId: 'other');
+      await expectLater(
+        repository.updateTransaction(moved),
+        throwsA(isA<Exception>()),
+      );
+      Future<int> balance(String id) async =>
+          (await database.walletDao.getWalletById(id))!.balance;
+      expect(await balance('wallet'), 750);
+      expect(await balance('other'), 100);
+      expect(
+        (await database.transactionDao.getTransactionById(
+          'transaction',
+        ))!.transaction.walletId,
+        'wallet',
+      );
+      await database.walletDao.setArchived('other', false);
+      await repository.updateTransaction(moved);
+      expect(await balance('wallet'), 1000);
+      expect(await balance('other'), -200);
+      await repository.deleteTransaction('transaction');
+      expect(await balance('other'), 100);
+    },
+  );
+
+  test(
+    'non-positive amounts cannot create or overwrite a transaction',
+    () async {
+      await seed();
+      for (final amount in [0, -100]) {
+        await expectLater(
+          repository.createTransaction(payload(amount: amount)),
+          throwsArgumentError,
+        );
+      }
+      await repository.createTransaction(payload(amount: 250));
+      for (final amount in [0, -100]) {
+        await expectLater(
+          repository.updateTransaction(payload(amount: amount)),
+          throwsArgumentError,
+        );
+      }
+      expect(
+        (await database.transactionDao.getTransactionById(
+          'transaction',
+        ))!.transaction.amount,
+        250,
+      );
+      expect((await database.walletDao.getWalletById('wallet'))!.balance, 750);
+    },
   );
 
   test(

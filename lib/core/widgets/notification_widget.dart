@@ -161,7 +161,7 @@ class _SuccessNotificationOverlayState extends State<SuccessNotificationOverlay>
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.green.withOpacity(0.4),
+                    color: Colors.green.withValues(alpha: 0.4),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
                   ),
@@ -175,7 +175,7 @@ class _SuccessNotificationOverlayState extends State<SuccessNotificationOverlay>
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.25),
+                      color: Colors.white.withValues(alpha: 0.25),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -204,7 +204,7 @@ class _SuccessNotificationOverlayState extends State<SuccessNotificationOverlay>
                           widget.message,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
-                                color: Colors.white.withOpacity(0.9),
+                                color: Colors.white.withValues(alpha: 0.9),
                                 fontWeight: FontWeight.w500,
                               ),
                           maxLines: 2,
@@ -226,7 +226,7 @@ class _SuccessNotificationOverlayState extends State<SuccessNotificationOverlay>
                       width: 32,
                       height: 32,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
@@ -348,7 +348,7 @@ class _ErrorNotificationOverlayState extends State<ErrorNotificationOverlay>
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.red.withOpacity(0.4),
+                    color: Colors.red.withValues(alpha: 0.4),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
                   ),
@@ -361,7 +361,7 @@ class _ErrorNotificationOverlayState extends State<ErrorNotificationOverlay>
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.25),
+                      color: Colors.white.withValues(alpha: 0.25),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -389,7 +389,7 @@ class _ErrorNotificationOverlayState extends State<ErrorNotificationOverlay>
                           widget.message,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
-                                color: Colors.white.withOpacity(0.9),
+                                color: Colors.white.withValues(alpha: 0.9),
                                 fontWeight: FontWeight.w500,
                               ),
                           maxLines: 2,
@@ -407,7 +407,7 @@ class _ErrorNotificationOverlayState extends State<ErrorNotificationOverlay>
                       width: 32,
                       height: 32,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(

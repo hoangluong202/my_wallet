@@ -34,7 +34,7 @@ class TransactionDetailsCard extends StatelessWidget {
         border: Border.all(color: Colors.grey.shade200),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -52,8 +52,8 @@ class TransactionDetailsCard extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            style.amountColor.withOpacity(0.1),
-            style.amountColor.withOpacity(0.05),
+            style.amountColor.withValues(alpha: 0.1),
+            style.amountColor.withValues(alpha: 0.05),
           ],
         ),
         borderRadius: const BorderRadius.only(
@@ -81,7 +81,7 @@ class TransactionDetailsCard extends StatelessWidget {
           height: _iconSize,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: style.amountColor.withOpacity(0.15),
+            color: style.amountColor.withValues(alpha: 0.15),
           ),
         ),
         // Icon container
@@ -93,7 +93,7 @@ class TransactionDetailsCard extends StatelessWidget {
             color: Colors.white,
             boxShadow: [
               BoxShadow(
-                color: style.amountColor.withOpacity(0.2),
+                color: style.amountColor.withValues(alpha: 0.2),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -118,12 +118,12 @@ class TransactionDetailsCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [style.amountColor, style.amountColor.withOpacity(0.8)],
+              colors: [style.amountColor, style.amountColor.withValues(alpha: 0.8)],
             ),
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
               BoxShadow(
-                color: style.amountColor.withOpacity(0.3),
+                color: style.amountColor.withValues(alpha: 0.3),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -162,7 +162,7 @@ class TransactionDetailsCard extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: style.amountColor.withOpacity(0.7),
+            color: style.amountColor.withValues(alpha: 0.7),
             letterSpacing: 0.8,
           ),
         ),
@@ -223,7 +223,7 @@ class TransactionDetailsCard extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: iconColor.withOpacity(0.1),
+            color: iconColor.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(icon, color: iconColor, size: 20),

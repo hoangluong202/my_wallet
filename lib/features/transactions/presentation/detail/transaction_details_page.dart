@@ -18,7 +18,6 @@ class TransactionDetailsPage extends StatefulWidget {
 
 class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
   late TransactionsViewModel _viewModel;
-  bool _hasChanges = false;
 
   @override
   void initState() {
@@ -28,38 +27,32 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        Navigator.pop(context, _hasChanges);
-        return false;
-      },
-      child: Scaffold(
-        body: SafeArea(
-          child: StreamBuilder<TransactionViewData?>(
-            stream: _viewModel.watchTransactionById(widget.transactionId),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
+    return Scaffold(
+      body: SafeArea(
+        child: StreamBuilder<TransactionViewData?>(
+          stream: _viewModel.watchTransactionById(widget.transactionId),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
 
-              if (snapshot.hasError || snapshot.data == null) {
-                return _buildErrorState(snapshot.error);
-              }
+            if (snapshot.hasError || snapshot.data == null) {
+              return _buildErrorState(snapshot.error);
+            }
 
-              final transaction = snapshot.data!;
-              return Column(
-                children: [
-                  DetailHeader(
-                    title: 'Transaction Details',
-                    onBack: () => Navigator.pop(context, _hasChanges),
-                    onEdit: () => _onEdit(context, transaction),
-                    onDelete: () => _onDelete(context, transaction),
-                  ),
-                  Expanded(child: TransactionDetailsCard(transaction)),
-                ],
-              );
-            },
-          ),
+            final transaction = snapshot.data!;
+            return Column(
+              children: [
+                DetailHeader(
+                  title: 'Transaction Details',
+                  onBack: () => Navigator.pop(context, false),
+                  onEdit: () => _onEdit(context, transaction),
+                  onDelete: () => _onDelete(context, transaction),
+                ),
+                Expanded(child: TransactionDetailsCard(transaction)),
+              ],
+            );
+          },
         ),
       ),
     );

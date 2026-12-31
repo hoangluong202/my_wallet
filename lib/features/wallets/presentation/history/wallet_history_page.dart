@@ -56,7 +56,7 @@ class WalletHistoryPage extends StatelessWidget {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: wallet.color.withOpacity(0.15),
+                      color: wallet.color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(wallet.icon, size: 18, color: wallet.color),
@@ -73,7 +73,7 @@ class WalletHistoryPage extends StatelessWidget {
                 ),
                 child: ListView.separated(
                   itemCount: historyEntries.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 4),
+                  separatorBuilder: (_, _) => const SizedBox(height: 4),
                   itemBuilder: (context, index) =>
                       _buildHistoryTile(context, historyEntries[index]),
                 ),
@@ -162,7 +162,7 @@ class WalletHistoryPage extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: leadingColor.withOpacity(0.15),
+              color: leadingColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Icon(leadingIcon, size: 14, color: leadingColor),

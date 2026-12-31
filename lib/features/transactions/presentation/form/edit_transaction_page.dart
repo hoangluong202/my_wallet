@@ -117,7 +117,7 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -129,7 +129,7 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: icon.color.withOpacity(0.1),
+              color: icon.color.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: icon.color, width: 2),
             ),
@@ -194,7 +194,7 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -336,20 +336,10 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
 
           final wallets = snapshot.data ?? [];
 
-          // Auto-select first wallet if none selected
-          if (_formState.selectedWalletId == null && wallets.isNotEmpty) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              _onWalletChanged(wallets.first.id);
-            });
-          }
-
-          final selectedWallet = wallets
-              .where((wallet) => wallet.id == _formState.selectedWalletId)
-              .firstOrNull;
-
           return WalletSection(
             wallets: wallets,
-            selectedWalletId: selectedWallet?.id,
+            originalWalletId: widget.transaction.wallet.id,
+            selectedWalletId: _formState.selectedWalletId,
             onSelected: _onWalletChanged,
             showLabel: true,
           );
@@ -410,7 +400,7 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.blue.withOpacity(0.3),
+            color: Colors.blue.withValues(alpha: 0.3),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),

@@ -30,6 +30,7 @@ void main() {
     () async {
       await repository.createWallet(wallet('source'));
       await repository.createWallet(wallet('target'));
+      expect((await repository.getWalletById('target'))!.balance, 0);
       await repository.archiveWallet('target');
 
       await expectLater(
@@ -40,7 +41,7 @@ void main() {
         ),
         throwsA(isA<Exception>()),
       );
-      expect((await repository.getWalletById('source'))!.balance, 100);
+      expect((await repository.getWalletById('source'))!.balance, 0);
 
       await repository.unarchiveWallet('target');
       await repository.transferMoney(
@@ -48,8 +49,8 @@ void main() {
         targetWalletId: 'target',
         amount: 10,
       );
-      expect((await repository.getWalletById('source'))!.balance, 90);
-      expect((await repository.getWalletById('target'))!.balance, 110);
+      expect((await repository.getWalletById('source'))!.balance, -10);
+      expect((await repository.getWalletById('target'))!.balance, 10);
     },
   );
 
@@ -62,7 +63,7 @@ void main() {
 
     final adjustments = await database.balanceAdjustmentDao.getByWallet('main');
     expect(adjustments, hasLength(1));
-    expect(adjustments.single.deltaAmount, -150);
+    expect(adjustments.single.deltaAmount, -50);
     expect(adjustments.single.note, 'Corrected after cash count');
     expect(
       (await repository.watchBalanceAdjustments('main').first).single.note,
