@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import '../model/transaction_view_data.dart';
+import '../model/transaction_filter.dart';
 import '../../data/repositories/transaction_repository.dart';
 import '../form/transaction_payload.dart';
 
@@ -20,15 +21,22 @@ class TransactionsViewModel {
   Stream<List<TransactionViewData>> watchPeriod(
     DateTime start, {
     required bool future,
+    TransactionFilter filter = const TransactionFilter(),
   }) {
-    final end = future
+    final last = filter.range?.end;
+    final until = last != null
+        ? DateTime(last.year, last.month, last.day + 1)
+        : future || filter.allTime
         ? null
-        : DateTime(
-            start.year,
-            start.month + 1,
-          ).subtract(const Duration(seconds: 1));
+        : DateTime(start.year, start.month + 1);
     return _transactionRepository
-        .watchTransactionsByDateRange(start, end)
+        .watchTransactionsByDateRange(
+          filter.allTime ? null : filter.range?.start ?? start,
+          until?.subtract(const Duration(seconds: 1)),
+          types: filter.types.map((t) => t.name).toSet(),
+          categoryId: filter.category?.id,
+          walletId: filter.wallet?.id,
+        )
         .map((rows) => rows.map(TransactionViewData.fromDomain).toList());
   }
 

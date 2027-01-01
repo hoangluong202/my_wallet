@@ -117,11 +117,24 @@ class TransactionDao extends DatabaseAccessor<AppDatabase>
 
   // A null end date includes every scheduled transaction from startDate.
   Stream<List<TransactionJoinedModel>> watchTransactionsByDateRange(
-    DateTime startDate,
-    DateTime? endDate,
-  ) {
-    final query = _baseJoinQuery()
-      ..where(transactions.transactionDate.isBiggerOrEqualValue(startDate));
+    DateTime? startDate,
+    DateTime? endDate, {
+    Set<String> types = const {},
+    String? categoryId,
+    String? walletId,
+  }) {
+    final query = _baseJoinQuery();
+    if (startDate != null) {
+      query.where(transactions.transactionDate.isBiggerOrEqualValue(startDate));
+    }
+    if (types.isNotEmpty) query.where(categories.type.isIn(types));
+    if (walletId != null) query.where(transactions.walletId.equals(walletId));
+    if (categoryId != null) {
+      query.where(
+        categories.id.equals(categoryId) |
+            categories.parentCategoryId.equals(categoryId),
+      );
+    }
     if (endDate != null) {
       query.where(transactions.transactionDate.isSmallerOrEqualValue(endDate));
     }

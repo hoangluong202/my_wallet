@@ -167,12 +167,21 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
   @override
   Stream<List<Transaction>> watchTransactionsByDateRange(
-    DateTime startDate,
-    DateTime? endDate,
-  ) {
+    DateTime? startDate,
+    DateTime? endDate, {
+    Set<String> types = const {},
+    String? categoryId,
+    String? walletId,
+  }) {
     try {
       return _database.transactionDao
-          .watchTransactionsByDateRange(startDate, endDate)
+          .watchTransactionsByDateRange(
+            startDate,
+            endDate,
+            types: types,
+            categoryId: categoryId,
+            walletId: walletId,
+          )
           .map(_mapToDomainList);
     } catch (e) {
       throw Exception('Failed to watch transactions by date range: $e');

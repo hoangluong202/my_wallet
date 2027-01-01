@@ -17,9 +17,12 @@ abstract class TransactionRepository {
     DateTime endDate,
   );
   Stream<List<Transaction>> watchTransactionsByDateRange(
-    DateTime startDate,
-    DateTime? endDate,
-  );
+    DateTime? startDate,
+    DateTime? endDate, {
+    Set<String> types = const {},
+    String? categoryId,
+    String? walletId,
+  });
   Future<String> createTransaction(TransactionPayload transaction);
   Future<void> updateTransaction(TransactionPayload transaction);
   Future<void> deleteTransaction(String id);
