@@ -357,6 +357,10 @@ void main() {
 
       final summary = (await model.watchAllBudgets(current).first).single;
       expect(summary.spentAmount, 1100000);
+      final plan = await model.loadPlan(next, current);
+      expect(plan.selected.single.source!.spentAmount, 1100000);
+      expect(plan.total, 1000000);
+      expect((await model.loadPlan(current, previous)).selected, isEmpty);
       expect(summary.isOverBudget, isTrue);
       expect(summary.remainingAmount, -100000);
       final entries = await model.watchBudgetTransactions(summary).first;
@@ -368,6 +372,50 @@ void main() {
         (await model.watchAllBudgets(previous).first).single.spentAmount,
         10000,
       );
+    },
+  );
+
+  test(
+    'copy across years skips overlaps and saves only selected limits',
+    () async {
+      final dec = DateTime(2026, 12);
+      final jan = DateTime(2027);
+      for (final id in ['food', 'rent', 'bus', 'books', 'gym']) {
+        await addCategory(id);
+      }
+      await addCategory('lunch', parentId: 'food');
+      await repository.addBudgets([
+        for (final id in ['food', 'rent', 'bus', 'books'])
+          inMonth(budget(id, id, 500), dec),
+        inMonth(budget('existing', 'lunch', 200), jan),
+        inMonth(budget('lease', 'rent', 800), jan),
+      ]);
+      final vm = BudgetViewModel(
+        repository,
+        CategoriesRepositoryImpl(database),
+        TransactionRepositoryImpl(database),
+      );
+      addTearDown(vm.dispose);
+      final draft = await vm.loadPlan(jan, dec);
+      expect(
+        draft.selected.map((l) => l.category.id),
+        unorderedEquals(['bus', 'books']),
+      );
+      draft.lines.firstWhere((l) => l.category.id == 'books').selected = false;
+      draft.selected.single.amount = '1.200';
+      draft.add(draft.available.firstWhere((c) => c.id == 'gym'));
+      draft.lines.first.amount = '300';
+      expect(draft.total, 1500);
+      expect(await repository.watchBudgetsForMonth(jan).first, hasLength(2));
+      expect(await vm.addBudgets(draft.payloads()), isTrue);
+      final saved = await repository.watchBudgetsForMonth(jan).first;
+      expect(
+        {for (final b in saved) b.categoryId: b.estimatedAmount},
+        {'lunch': 200, 'rent': 800, 'bus': 1200, 'gym': 300},
+      );
+      expect(saved.firstWhere((b) => b.categoryId == 'bus').id, isNot('bus'));
+      expect((await repository.getBudgetById('bus'))!.estimatedAmount, 500);
+      expect((await vm.loadPlan(jan, DateTime(2025))).lines, isEmpty);
     },
   );
 

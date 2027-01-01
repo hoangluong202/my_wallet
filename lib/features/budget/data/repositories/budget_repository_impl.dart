@@ -118,6 +118,10 @@ class BudgetRepositoryImpl implements BudgetRepository {
   }
 
   @override
+  Future<List<Budget>> getBudgetsForMonth(DateTime month) async =>
+      _resolveMonthlyBudgets(await _database.budgetDao.forMonth(month).get());
+
+  @override
   Stream<List<Budget>> watchBudgetsForMonth(DateTime month) => _database
       .budgetDao
       .forMonth(month)

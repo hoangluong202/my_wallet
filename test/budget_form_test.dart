@@ -30,6 +30,56 @@ void main() {
     await database.close();
   });
 
+  testWidgets('copy draft totals, selection and cancel leave source intact', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final repo = BudgetRepositoryImpl(database);
+    await database.categoryDao.insertCategory(
+      CategoriesCompanion.insert(
+        id: 'rent',
+        name: 'Rent',
+        iconCode: 1,
+        type: 'expense',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await repo.addBudget(
+      Budget(
+        id: 'old',
+        categoryId: 'rent',
+        estimatedAmount: 500,
+        startDate: DateTime(now.year, now.month - 1),
+        endDate: DateTime(now.year, now.month, 0),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await tester.pumpWidget(const MaterialApp(home: BudgetPage()));
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.byIcon(Icons.copy_rounded));
+    expect(find.text('Spent 0 đ'), findsOneWidget);
+    await tap(find.text('Deselect all'));
+    expect(find.text('Selected total  0 đ'), findsOneWidget);
+    await tap(find.text('Select all'));
+    await tester.enterText(find.byType(TextFormField), '1500');
+    await tester.pump();
+    expect(find.text('Selected total  1.500 đ'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(await repo.getBudgetsForMonth(now), isEmpty);
+    await tap(find.byIcon(Icons.copy_rounded));
+    await tap(find.text('Create 1 budget'));
+    expect((await repo.getBudgetsForMonth(now)).single.estimatedAmount, 500);
+    expect((await repo.getBudgetById('old'))!.estimatedAmount, 500);
+  });
+
   testWidgets('the list and summary follow the arrows and month picker', (
     tester,
   ) async {

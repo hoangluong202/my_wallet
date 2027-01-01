@@ -8,6 +8,7 @@ import '../../data/repositories/budget_repository.dart';
 import '../../domain/budget.dart';
 import '../form/budget_payload.dart';
 import '../model/budget_view_data.dart';
+import '../model/monthly_plan.dart';
 
 class BudgetViewModel extends ChangeNotifier {
   final BudgetRepository _budgetRepository;
@@ -114,7 +115,26 @@ class BudgetViewModel extends ChangeNotifier {
   DateTime _endOfDay(DateTime date) =>
       DateTime(date.year, date.month, date.day, 23, 59, 59, 999, 999);
 
-  Future<List<BudgetViewData>> _enrichBudgets(List<Budget> budgets) async {
+  Future<MonthlyPlan> loadPlan(DateTime target, DateTime source) async {
+    final previous = await _budgetRepository.getBudgetsForMonth(source);
+    final existing = await _budgetRepository.getBudgetsForMonth(target);
+    final categories = await _categoriesRepository.getCategories();
+    return MonthlyPlan(
+      target,
+      {
+        for (final c in categories)
+          if (c.type == CategoryType.expense)
+            c.id: CategoryViewData.fromDomain(c),
+      },
+      existing.map((b) => b.categoryId).toSet(),
+      await _enrichBudgets(previous, requireSpending: true),
+    );
+  }
+
+  Future<List<BudgetViewData>> _enrichBudgets(
+    List<Budget> budgets, {
+    bool requireSpending = false,
+  }) async {
     if (budgets.isEmpty) return const [];
 
     try {
@@ -156,6 +176,7 @@ class BudgetViewModel extends ChangeNotifier {
         return BudgetViewData.fromDomain(budget, spentAmount: spent);
       }).toList();
     } catch (_) {
+      if (requireSpending) rethrow;
       return budgets.map(BudgetViewData.fromDomain).toList();
     }
   }
