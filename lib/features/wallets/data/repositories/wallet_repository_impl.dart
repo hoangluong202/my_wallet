@@ -117,32 +117,39 @@ class WalletRepositoryImpl implements WalletRepository {
   }
 
   @override
-  Future<void> deleteWallet(String id) async {
-    try {
-      await _database.transaction(() async {
-        final wallet = await _database.walletDao.getWalletById(id);
-        if (wallet == null) throw StateError('Wallet not found');
-        if (!wallet.isArchived) {
-          throw StateError('Archive the wallet before permanently deleting it');
-        }
-        if (await _database.walletDao.countTransactions(id) > 0) {
-          throw StateError(
-            'A wallet with transaction history cannot be deleted',
-          );
-        }
-        if (await _database.balanceAdjustmentDao.countForWallet(id) > 0) {
-          throw StateError(
-            'A wallet with balance adjustment history cannot be deleted',
-          );
-        }
-        if (await _database.debtDao.hasRepaymentsForWallet(id)) {
-          throw StateError('A wallet with repayment history cannot be deleted');
-        }
-        await _database.walletDao.deleteWallet(id);
-      });
-    } catch (e) {
-      throw Exception('Failed to delete wallet: $e');
+  Future<String?> deletionBlockReason(String id) async {
+    final wallet = await _database.walletDao.getWalletById(id);
+    if (wallet == null) return 'Wallet not found.';
+    if (!wallet.isArchived) return 'Archive this wallet before deleting it.';
+    if (await _database.walletDao.countTransactions(id) > 0) {
+      return 'This wallet has transactions. Keep it archived to preserve your history.';
     }
+    if (await _database.balanceAdjustmentDao.countForWallet(id) > 0) {
+      return 'This wallet has balance adjustments. Keep it archived to preserve your history.';
+    }
+    if (await _database.debtDao.hasRepaymentsForWallet(id)) {
+      return 'This wallet has repayment records. Keep it archived to preserve your history.';
+    }
+    return null;
+  }
+
+  @override
+  Future<void> deleteWallet(String id, {int? expectedBalance}) async {
+    await _database.transaction(() async {
+      // Recheck after confirmation, inside the same transaction as the delete.
+      final reason = await deletionBlockReason(id);
+      if (reason != null) throw Exception(reason);
+      if (expectedBalance != null &&
+          (await _database.walletDao.getWalletById(id))?.balance !=
+              expectedBalance) {
+        throw Exception(
+          'Wallet balance changed. Review the wallet and try again.',
+        );
+      }
+      if (await _database.walletDao.deleteWallet(id) != 1) {
+        throw Exception('Wallet not found.');
+      }
+    });
   }
 
   @override

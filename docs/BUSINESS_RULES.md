@@ -62,7 +62,7 @@
 - **Edge cases:** Chỉ được xóa vĩnh viễn khi ví đã lưu trữ và không còn transaction liên quan.
 - **Acceptance criteria:** Ví lưu trữ không xuất hiện trong lựa chọn ví mới; lịch sử và báo cáo cũ vẫn truy cập được.
 - **Trạng thái:** Confirmed.
-- **AS-IS/GAP:** Chỉ cho xóa vĩnh viễn ví đã lưu trữ khi ví không có giao dịch, điều chỉnh số dư hay lịch sử trả nợ và thu hồi.
+- **Xóa vĩnh viễn** — Trong chi tiết ví đã lưu trữ, chọn `Delete permanently`. Nếu còn giao dịch, điều chỉnh số dư hay lịch sử trả nợ hoặc thu hồi, ứng dụng giải thích lý do và giữ nguyên ví. Nếu đủ điều kiện, ứng dụng hiển thị tên ví và số dư sẽ bị loại khỏi tổng. Khi xác nhận, ứng dụng kiểm tra lại điều kiện và số dư trong cùng giao dịch cơ sở dữ liệu. Việc xóa không hoàn tác các lần chuyển tiền giữa ví.
 
 ### BR-WALLET-005 — Điều chỉnh số dư có lưu lịch sử
 
@@ -274,7 +274,6 @@ Không còn câu hỏi nghiệp vụ trong 7 quyết định discovery đã đư
 - Google sign-in hiện có, trong khi TO-BE không yêu cầu authentication.
 - Wallet yêu cầu nhập balance ban đầu; TO-BE bắt đầu từ 0.
 - Wallet hiện chưa lưu loại ví; UI chỉnh balance không chấp nhận số âm.
-- Xóa ví hiện là xóa cứng; TO-BE cần lưu trữ để bảo toàn lịch sử.
 - Các giao dịch vay hoặc cho vay cũ chưa có hồ sơ riêng vẫn cần đối chiếu trước khi liên kết với lịch sử thanh toán.
 - Category picker hiện không cho transaction gắn vào cha có con; mục tiêu cho phép.
 - Dashboard category chart chưa tổng hợp cây cha/con như mục tiêu.

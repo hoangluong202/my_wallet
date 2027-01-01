@@ -72,9 +72,15 @@ class WalletsViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteWallet(String walletId) async {
+  Future<String?> deletionBlockReason(String id) =>
+      _repository.deletionBlockReason(id);
+
+  Future<void> deleteWallet(String walletId, {int? expectedBalance}) async {
     try {
-      await _repository.deleteWallet(walletId);
+      await _repository.deleteWallet(
+        walletId,
+        expectedBalance: expectedBalance,
+      );
       clearError();
     } catch (e) {
       _handleError(e);

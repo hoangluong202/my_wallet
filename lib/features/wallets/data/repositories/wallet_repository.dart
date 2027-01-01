@@ -11,7 +11,8 @@ abstract class WalletRepository {
   Future<void> updateWallet(Wallet wallet, {String? adjustmentNote});
   Future<void> archiveWallet(String id);
   Future<void> unarchiveWallet(String id);
-  Future<void> deleteWallet(String id);
+  Future<String?> deletionBlockReason(String id);
+  Future<void> deleteWallet(String id, {int? expectedBalance});
   Future<void> transferMoney({
     required String sourceWalletId,
     required String targetWalletId,

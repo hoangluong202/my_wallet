@@ -1,4 +1,9 @@
 import 'package:drift/native.dart';
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
+import 'package:my_wallet/features/wallets/data/repositories/wallet_repository.dart';
+import 'package:my_wallet/features/wallets/presentation/detail/wallet_detail_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_wallet/database/app_database.dart';
 import 'package:my_wallet/features/wallets/data/repositories/wallet_repository_impl.dart';
@@ -10,7 +15,12 @@ void main() {
   final now = DateTime(2026, 1, 1);
 
   setUp(() {
-    database = AppDatabase.forTesting(NativeDatabase.memory());
+    database = AppDatabase.forTesting(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    );
     repository = WalletRepositoryImpl(database);
   });
 
@@ -76,4 +86,83 @@ void main() {
       throwsA(isA<Exception>()),
     );
   });
+
+  test(
+    'only archived wallets with unchanged confirmed balance can be deleted from details',
+    () async {
+      await repository.createWallet(wallet('main'));
+      await expectLater(repository.deleteWallet('main'), throwsException);
+      await repository.archiveWallet('main');
+      await database.walletDao.updateBalance('main', 125);
+      await expectLater(
+        repository.deleteWallet('main', expectedBalance: 0),
+        throwsException,
+      );
+      expect((await repository.getWalletById('main'))!.balance, 125);
+      await repository.deleteWallet('main', expectedBalance: 125);
+      expect(await repository.getWalletById('main'), isNull);
+    },
+  );
+
+  Future<void> openDetails(WidgetTester tester) async {
+    GetIt.I.registerSingleton<WalletRepository>(repository);
+    addTearDown(() => GetIt.I.reset());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const WalletDetailPage(walletId: 'main'),
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('permanent deletion can be cancelled and confirmed', (
+    tester,
+  ) async {
+    await repository.createWallet(wallet('main'));
+    await repository.archiveWallet('main');
+    await openDetails(tester);
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Delete permanently');
+    await tap('Cancel');
+    expect(await repository.getWalletById('main'), isNotNull);
+    await tap('Delete permanently');
+    await tap('Delete');
+    expect(find.text('Open'), findsOneWidget);
+    expect(await repository.getWalletById('main'), isNull);
+  });
+
+  testWidgets(
+    'adjusted wallet remains archived with history and an explanation',
+    (tester) async {
+      await repository.createWallet(wallet('main'));
+      await repository.updateWallet(
+        wallet('main').copyWith(balance: 50),
+        adjustmentNote: 'Count',
+      );
+      await repository.archiveWallet('main');
+      await openDetails(tester);
+      await tester.tap(find.text('Delete permanently'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cannot delete wallet'), findsOneWidget);
+      expect(find.textContaining('balance adjustments'), findsOneWidget);
+      expect((await repository.getWalletById('main'))!.isArchived, isTrue);
+    },
+  );
 }

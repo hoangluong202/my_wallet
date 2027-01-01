@@ -4,6 +4,7 @@ import 'package:my_wallet/features/wallets/presentation/form/transfer_money_page
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/widgets/header/detail_header.dart';
 import 'wallet_info_card.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import 'balance_adjustment_history.dart';
 import '../model/wallet_view_data.dart';
 import '../list/wallets_viewmodel.dart';
@@ -22,6 +23,7 @@ class WalletDetailPage extends StatefulWidget {
 
 class _WalletDetailPageState extends State<WalletDetailPage> {
   late final WalletsViewModel _viewModel;
+  bool _deleting = false;
 
   @override
   void initState() {
@@ -122,10 +124,8 @@ class _WalletDetailPageState extends State<WalletDetailPage> {
                   title: 'Wallet Details',
                   onBack: () => Navigator.pop(context),
                   onEdit: () => _navigateToEdit(context, wallet),
-                  onDelete: () => _showArchiveConfirmation(context, wallet),
                 ),
-                _buildContent(context, wallet),
-                const Expanded(child: SizedBox.expand()),
+                Expanded(child: _buildContent(context, wallet)),
                 if (!wallet.isArchived) _buildTransferButton(context, wallet),
               ],
             );
@@ -174,6 +174,26 @@ class _WalletDetailPageState extends State<WalletDetailPage> {
           children: [
             WalletInfoCard(wallet: wallet),
             const SizedBox(height: 12),
+            ListTile(
+              leading: Icon(
+                wallet.isArchived
+                    ? Icons.unarchive_outlined
+                    : Icons.archive_outlined,
+              ),
+              title: Text(
+                wallet.isArchived ? 'Restore wallet' : 'Archive wallet',
+              ),
+              onTap: () => _showArchiveConfirmation(context, wallet),
+            ),
+            if (wallet.isArchived)
+              ListTile(
+                textColor: Theme.of(context).colorScheme.error,
+                iconColor: Theme.of(context).colorScheme.error,
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Delete permanently'),
+                onTap: () => _delete(wallet),
+              ),
+            const SizedBox(height: 12),
             StreamBuilder(
               stream: _viewModel.watchBalanceAdjustments(wallet.id),
               builder: (context, snapshot) => BalanceAdjustmentHistory(
@@ -206,6 +226,53 @@ class _WalletDetailPageState extends State<WalletDetailPage> {
         builder: (_) => TransferMoneyPage(sourceWallet: wallet),
       ),
     );
+  }
+
+  Future<void> _delete(WalletViewData wallet) async {
+    if (_deleting) return;
+    _deleting = true;
+    try {
+      final reason = await _viewModel.deletionBlockReason(wallet.id);
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (reason != null) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Cannot delete wallet'),
+            content: Text(reason),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+      final balance = CurrencyFormatter.formatVNDWithSymbol(wallet.balance);
+      final confirmed = await context.showConfirmDialog(
+        title: 'Delete wallet permanently?',
+        content:
+            'Delete "${wallet.name}"? Its balance ($balance) will be removed from your total. This cannot be undone.',
+        confirmText: 'Delete',
+        isDangerous: true,
+      );
+      if (confirmed != true || !mounted) return;
+      await _viewModel.deleteWallet(wallet.id, expectedBalance: wallet.balance);
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        ErrorNotification.show(
+          context: context,
+          message:
+              'Could not delete this wallet. Review its balance and history, then try again.',
+        );
+      }
+    } finally {
+      _deleting = false;
+    }
   }
 
   Future<void> _showArchiveConfirmation(
