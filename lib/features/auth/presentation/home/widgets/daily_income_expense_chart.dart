@@ -1,13 +1,14 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../categories/domain/category.dart';
 import '../../../../transactions/presentation/model/transaction_view_data.dart';
 import '../../../../transactions/presentation/viewmodel/transactions_viewmodel.dart';
 import '../../../../../core/widgets/list_feedback.dart';
+import 'monthly_bars.dart';
+import 'category_monthly_chart.dart';
 import 'home_card_skeleton.dart';
 
-class DailyIncomeExpenseChart extends StatelessWidget {
+class DailyIncomeExpenseChart extends StatefulWidget {
   const DailyIncomeExpenseChart({
     super.key,
     required this.transactionsViewModel,
@@ -16,7 +17,16 @@ class DailyIncomeExpenseChart extends StatelessWidget {
   final TransactionsViewModel transactionsViewModel;
 
   @override
+  State<DailyIncomeExpenseChart> createState() => _ChartCardState();
+}
+
+class _ChartCardState extends State<DailyIncomeExpenseChart>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Container(
@@ -35,275 +45,93 @@ class DailyIncomeExpenseChart extends StatelessWidget {
         ),
         child: LiveData<List<TransactionViewData>>(
           label: 'income and expenses',
-          load: () => transactionsViewModel.watchAllTransactions(),
+          load: () => widget.transactionsViewModel.watchAllTransactions(),
           loading: const HomeCardSkeleton(type: HomeCardSkeletonType.barChart),
           builder: (context, transactions) {
-            final now = DateTime.now();
-            final transactionMonths = transactions
-                .map(
-                  (transaction) => DateTime(
-                    transaction.transactionDate.year,
-                    transaction.transactionDate.month,
-                  ),
-                )
-                .toList();
-            final firstMonth = transactionMonths.isEmpty
-                ? DateTime(now.year, now.month)
-                : transactionMonths.reduce((a, b) => a.isBefore(b) ? a : b);
-            final lastTransactionMonth = transactionMonths.isEmpty
-                ? DateTime(now.year, now.month)
-                : transactionMonths.reduce((a, b) => a.isAfter(b) ? a : b);
-            final currentMonth = DateTime(now.year, now.month);
-            final lastMonth = lastTransactionMonth.isAfter(currentMonth)
-                ? lastTransactionMonth
-                : currentMonth;
-            final months = <DateTime>[
-              for (
-                var month = firstMonth;
-                !month.isAfter(lastMonth);
-                month = DateTime(month.year, month.month + 1)
-              )
-                month,
-            ];
-
-            final monthlyData = months.map((date) {
-              final monthTransactions = transactions.where((transaction) {
-                return transaction.transactionDate.year == date.year &&
-                    transaction.transactionDate.month == date.month;
-              }).toList();
-
-              final income = monthTransactions.fold<int>(0, (sum, transaction) {
-                final type = transaction.category.type;
-                if (type == CategoryType.income) {
-                  return sum + transaction.amount;
-                }
-                return sum;
-              });
-
-              final expense = monthTransactions.fold<int>(0, (
-                sum,
-                transaction,
-              ) {
-                final type = transaction.category.type;
-                if (type == CategoryType.expense) {
-                  return sum + transaction.amount;
-                }
-                return sum;
-              });
-
-              return {
-                'year': date.year,
-                'month': date.month,
-                'income': income,
-                'expense': expense,
-              };
-            }).toList();
-
-            final maxValue = [
-              monthlyData.fold<int>(
-                0,
-                (max, item) => max > (item['income'] as int)
-                    ? max
-                    : (item['income'] as int),
-              ),
-              monthlyData.fold<int>(
-                0,
-                (max, item) => max > (item['expense'] as int)
-                    ? max
-                    : (item['expense'] as int),
-              ),
-            ].fold<int>(0, (max, value) => value > max ? value : max);
-
-            final displayMaxValue = maxValue > 0
-                ? maxValue.toDouble()
-                : 1000000.0;
-            final interval = (displayMaxValue / 4).ceilToDouble();
-            final chartWidth = 40 + monthlyData.length * 76.0;
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Income & Expense by Month',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: SizedBox(
-                    width: chartWidth,
-                    height: 320,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned.fill(
-                          child: BarChart(
-                            BarChartData(
-                              alignment: BarChartAlignment.spaceBetween,
-                              maxY: displayMaxValue * 1.15,
-                              minY: 0,
-                              groupsSpace: 18,
-                              gridData: FlGridData(
-                                show: true,
-                                drawVerticalLine: false,
-                                horizontalInterval: interval,
-                                getDrawingHorizontalLine: (value) => FlLine(
-                                  color: Colors.grey.shade200,
-                                  strokeWidth: 1,
-                                ),
-                              ),
-                              titlesData: FlTitlesData(
-                                leftTitles: const AxisTitles(
-                                  sideTitles: SideTitles(showTitles: false),
-                                ),
-                                bottomTitles: AxisTitles(
-                                  sideTitles: SideTitles(
-                                    showTitles: true,
-                                    reservedSize: 30,
-                                    getTitlesWidget: (value, meta) {
-                                      final index = value.toInt();
-                                      if (index < 0 ||
-                                          index >= monthlyData.length) {
-                                        return const SizedBox.shrink();
-                                      }
-                                      final item = monthlyData[index];
-                                      final label =
-                                          '${_getMonthName(item['month'] as int)} ${item['year']}';
-                                      return Padding(
-                                        padding: const EdgeInsets.only(top: 8),
-                                        child: Text(
-                                          label,
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            color: Colors.grey.shade600,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                                rightTitles: const AxisTitles(
-                                  sideTitles: SideTitles(showTitles: false),
-                                ),
-                                topTitles: const AxisTitles(
-                                  sideTitles: SideTitles(showTitles: false),
-                                ),
-                              ),
-                              borderData: FlBorderData(
-                                show: true,
-                                border: Border(
-                                  bottom: BorderSide(
-                                    color: Colors.grey.shade300,
-                                    width: 1,
-                                  ),
-                                  left: BorderSide.none,
-                                ),
-                              ),
-                              barTouchData: BarTouchData(
-                                handleBuiltInTouches: false,
-                                touchTooltipData: BarTouchTooltipData(
-                                  tooltipMargin: 4,
-                                  tooltipPadding: EdgeInsets.zero,
-                                  getTooltipColor: (group) =>
-                                      Colors.transparent,
-                                  getTooltipItem:
-                                      (group, groupIndex, rod, rodIndex) {
-                                        if (rod.toY <= 0) return null;
-                                        return BarTooltipItem(
-                                          _formatMillion(rod.toY.toInt()),
-                                          TextStyle(
-                                            color: rod.color,
-                                            fontSize: 8,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        );
-                                      },
-                                ),
-                              ),
-                              barGroups: List.generate(monthlyData.length, (
-                                index,
-                              ) {
-                                final item = monthlyData[index];
-                                return BarChartGroupData(
-                                  x: index,
-                                  barsSpace: 4,
-                                  showingTooltipIndicators: [
-                                    if ((item['income'] as int) > 0) 0,
-                                    if ((item['expense'] as int) > 0) 1,
-                                  ],
-                                  barRods: [
-                                    BarChartRodData(
-                                      toY: (item['income'] as int).toDouble(),
-                                      color: Colors.green.shade600,
-                                      width: 28,
-                                      borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(6),
-                                      ),
-                                      backDrawRodData:
-                                          BackgroundBarChartRodData(
-                                            show: true,
-                                            toY: displayMaxValue * 1.15,
-                                            color: Colors.transparent,
-                                          ),
-                                    ),
-                                    BarChartRodData(
-                                      toY: (item['expense'] as int).toDouble(),
-                                      color: Colors.red.shade600,
-                                      width: 28,
-                                      borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(6),
-                                      ),
-                                      backDrawRodData:
-                                          BackgroundBarChartRodData(
-                                            show: true,
-                                            toY: displayMaxValue * 1.15,
-                                            color: Colors.transparent,
-                                          ),
-                                    ),
-                                  ],
-                                );
-                              }),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            );
+            return _MonthlyChart(transactions: transactions);
           },
         ),
       ),
     );
   }
+}
 
-  String _getMonthName(int month) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return months[month - 1];
+class _MonthlyChart extends StatefulWidget {
+  const _MonthlyChart({required this.transactions});
+  final List<TransactionViewData> transactions;
+  @override
+  State<_MonthlyChart> createState() => _MonthlyChartState();
+}
+
+class _MonthlyChartState extends State<_MonthlyChart> {
+  bool byCategory = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          byCategory ? 'Spending by Category' : 'Income & Expense by Month',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
+        ),
+        const SizedBox(height: 10),
+        SegmentedButton<bool>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: false, label: Text('Overview')),
+            ButtonSegment(value: true, label: Text('By category')),
+          ],
+          selected: {byCategory},
+          onSelectionChanged: (selection) =>
+              setState(() => byCategory = selection.single),
+        ),
+        const SizedBox(height: 12),
+        if (byCategory)
+          CategoryMonthlyChart(
+            transactions: widget.transactions,
+            settings: settings,
+          )
+        else
+          overview(),
+      ],
+    );
   }
 
-  String _formatMillion(int amount) {
-    final valueInMillion = amount / 1000000.0;
-    return '${valueInMillion.toStringAsFixed(2)}M';
+  final settings = CategoryChartSettings();
+
+  Widget overview() {
+    final transactions = widget.transactions;
+    final now = DateTime.now();
+    final current = DateTime(now.year, now.month);
+    DateTime? first;
+    var last = current;
+    final sums = <DateTime, List<int>>{};
+    for (final tx in transactions) {
+      final month = DateTime(tx.transactionDate.year, tx.transactionDate.month);
+      if (first == null || month.isBefore(first)) first = month;
+      if (month.isAfter(last)) last = month;
+      final pair = sums.putIfAbsent(month, () => [0, 0]);
+      if (tx.category.type == CategoryType.income) pair[0] += tx.amount;
+      if (tx.category.type == CategoryType.expense) pair[1] += tx.amount;
+    }
+    final months = [
+      for (
+        var date = first ?? current;
+        !date.isAfter(last);
+        date = DateTime(date.year, date.month + 1)
+      )
+        date,
+    ];
+    return MonthlyBars(
+      months: months,
+      values: [
+        for (final month in months) sums[month] ?? [0, 0],
+      ],
+      colors: [Colors.green.shade600, Colors.red.shade600],
+    );
   }
 }
