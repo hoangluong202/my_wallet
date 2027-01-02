@@ -18,7 +18,12 @@ class TransactionItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = TransactionTypeConstants.getStyle(transaction.category.type);
-    final time = DateFormat('HH:mm').format(transaction.transactionDate);
+    final date = transaction.transactionDate;
+    final wallet = transaction.wallet.name;
+    // Older date-only entries were saved at midnight.
+    final subtitle = date.hour == 0 && date.minute == 0
+        ? wallet
+        : "$wallet · ${DateFormat('HH:mm').format(date)}";
     final note = transaction.note?.trim() ?? '';
     final theme = Theme.of(context);
     final amount = Text(
@@ -33,10 +38,7 @@ class TransactionItemCard extends StatelessWidget {
       children: [
         Text(transaction.category.name, style: theme.textTheme.titleMedium),
         const SizedBox(height: 3),
-        Text(
-          '${transaction.wallet.name} · $time',
-          style: theme.textTheme.bodySmall,
-        ),
+        Text(subtitle, style: theme.textTheme.bodySmall),
         if (note.isNotEmpty)
           Text(
             note,

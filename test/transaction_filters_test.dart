@@ -115,7 +115,8 @@ void main() {
     await tap('Bank (archived)');
     await tap('Apply filters');
     expect(find.text('Bank · 23:59'), findsOneWidget);
-    expect(find.text('Bank · 00:00'), findsOneWidget);
+    expect(find.text('Bank'), findsOneWidget);
+    expect(find.textContaining('00:00'), findsNothing);
     expect(
       tester
           .widget<TransactionsTabContent>(find.byType(TransactionsTabContent))

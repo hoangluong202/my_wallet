@@ -107,8 +107,16 @@ class DateSection extends StatelessWidget {
       },
     );
 
-    if (picked != null && picked != selectedDate) {
-      onDateChanged(picked);
+    if (context.mounted &&
+        picked != null &&
+        !DateUtils.isSameDay(picked, selectedDate)) {
+      onDateChanged(
+        selectedDate.copyWith(
+          year: picked.year,
+          month: picked.month,
+          day: picked.day,
+        ),
+      );
     }
   }
 }
