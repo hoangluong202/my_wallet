@@ -1,3 +1,5 @@
+import '../../../../../core/theme/app_theme.dart';
+import '../../../../../core/utils/currency_formatter.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../categories/domain/category.dart';
@@ -32,144 +34,66 @@ class MonthlySpendingComparisonCard extends StatelessWidget {
           load: transactionsStream,
           loading: const _CardLoadingState(),
           builder: (context, transactions) {
-            final comparison = _calculateComparison(transactions);
-            final difference = comparison.current - comparison.previous;
-            final isHigher = difference > 0;
-            final isEqual = difference == 0;
-            final comparisonColor = isEqual
-                ? const Color(0xFF64748B)
-                : isHigher
-                ? const Color(0xFFDC2626)
-                : const Color(0xFF16A34A);
-
-            final trendIcon = isHigher
-                ? Icons.arrow_upward_rounded
-                : isEqual
-                ? Icons.remove_rounded
-                : Icons.arrow_downward_rounded;
-
             return LiveData<List<BudgetViewData>>(
               label: 'monthly budget',
               load: budgetsStream,
               loading: const _CardLoadingState(),
               builder: (context, budgets) {
-                final monthlyBudget = _calculateMonthlyBudget(budgets);
+                final comparison = monthlySpending(
+                  transactions,
+                  budgets,
+                  DateTime.now(),
+                );
+                final difference = comparison.current - comparison.previous;
+                final isHigher = difference > 0;
+                final isEqual = difference == 0;
+                final comparisonColor = isEqual
+                    ? Theme.of(context).colorScheme.onSurfaceVariant
+                    : isHigher
+                    ? AppTheme.expense
+                    : AppTheme.income;
+
+                final trendIcon = isHigher
+                    ? Icons.arrow_upward_rounded
+                    : isEqual
+                    ? Icons.remove_rounded
+                    : Icons.arrow_downward_rounded;
+
+                final monthlyBudget = comparison.limit;
                 final hasBudget = monthlyBudget > 0;
-                final remaining = monthlyBudget - comparison.current;
+                final remaining = monthlyBudget - comparison.covered;
                 final isOverBudget = hasBudget && remaining < 0;
                 final budgetStatusColor = !hasBudget
-                    ? const Color(0xFF64748B)
+                    ? Theme.of(context).colorScheme.onSurfaceVariant
                     : isOverBudget
-                    ? const Color(0xFFDC2626)
-                    : const Color(0xFF16A34A);
+                    ? AppTheme.expense
+                    : AppTheme.income;
                 final budgetProgress = hasBudget
-                    ? (comparison.current / monthlyBudget).clamp(0.0, 1.0)
+                    ? (comparison.covered / monthlyBudget).clamp(0.0, 1.0)
                     : 0.0;
                 final budgetPercentage = hasBudget
-                    ? (comparison.current / monthlyBudget * 100).round()
+                    ? (comparison.covered / monthlyBudget * 100).round()
                     : 0;
 
                 return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                    const Text('Spent this month · Through today'),
+                    Text(
+                      _formatVND(comparison.current),
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text(
-                                'Spent this month',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: Color(0xFF6B7280),
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.2,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: RichText(
-                                  text: TextSpan(
-                                    children: [
-                                      TextSpan(
-                                        text: _formatVND(comparison.current),
-                                        style: const TextStyle(
-                                          fontSize: 23,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF111827),
-                                          height: 1.2,
-                                        ),
-                                      ),
-                                      if (hasBudget)
-                                        TextSpan(
-                                          text:
-                                              '  /  ${_formatVND(monthlyBudget)}',
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF9CA3AF),
-                                            height: 1.2,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                        Icon(trendIcon, color: comparisonColor, size: 16),
+                        Text(
+                          _formatDifference(difference),
+                          style: TextStyle(color: comparisonColor),
                         ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: comparisonColor.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    trendIcon,
-                                    size: 15,
-                                    color: comparisonColor,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    _formatDifference(difference),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: comparisonColor,
-                                      fontWeight: FontWeight.w700,
-                                      height: 1.1,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'vs same time last month',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                color: Color(0xFF9CA3AF),
-                                fontWeight: FontWeight.w500,
-                                height: 1.2,
-                              ),
-                            ),
-                          ],
-                        ),
+                        const Text('vs same period last month'),
                       ],
                     ),
                     if (hasBudget) ...[
@@ -186,52 +110,26 @@ class MonthlySpendingComparisonCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Text('Budget · ${_formatVND(monthlyBudget)}'),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: 12,
                         children: [
+                          Text('$budgetPercentage% used'),
                           Text(
-                            '$budgetPercentage% used',
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              color: Color(0xFF9CA3AF),
-                              fontWeight: FontWeight.w500,
+                            '${_formatVND(remaining.abs())} ${isOverBudget ? 'over' : 'remaining'}',
+                            style: TextStyle(
+                              color: budgetStatusColor,
+                              fontWeight: FontWeight.w600,
                             ),
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isOverBudget
-                                    ? Icons.warning_amber_rounded
-                                    : Icons.savings_outlined,
-                                size: 13,
-                                color: budgetStatusColor,
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                '${_formatVND(remaining.abs())} ${isOverBudget ? 'over' : 'remaining'}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: budgetStatusColor,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
                           ),
                         ],
                       ),
                     ] else ...[
                       const SizedBox(height: 8),
-                      const Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'No budget set for this month',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            color: Color(0xFF9CA3AF),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
+                      Text(
+                        'No budget set for this month',
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
                   ],
@@ -244,68 +142,12 @@ class MonthlySpendingComparisonCard extends StatelessWidget {
     );
   }
 
-  int _calculateMonthlyBudget(List<BudgetViewData> budgets) {
-    final now = DateTime.now();
-    final firstDay = DateTime(now.year, now.month);
-    final lastDay = DateTime(now.year, now.month + 1, 0, 23, 59, 59, 999);
-    final currentBudgets = budgets.where(
-      (budget) =>
-          budget.startDate.isBefore(lastDay) &&
-          budget.endDate.isAfter(firstDay),
-    );
-    return currentBudgets.fold<int>(
-      0,
-      (sum, budget) => sum + budget.estimatedAmount,
-    );
-  }
-
-  ({int current, int previous}) _calculateComparison(
-    List<TransactionViewData> transactions,
-  ) {
-    final now = DateTime.now();
-    final currentStart = DateTime(now.year, now.month);
-    final currentEnd = DateTime(now.year, now.month, now.day, 23, 59, 59, 999);
-    final previousMonth = DateTime(now.year, now.month - 1);
-    final previousLastDay = DateTime(now.year, now.month, 0).day;
-    final comparisonDay = now.day > previousLastDay ? previousLastDay : now.day;
-    final previousStart = DateTime(previousMonth.year, previousMonth.month);
-    final previousEnd = DateTime(
-      previousMonth.year,
-      previousMonth.month,
-      comparisonDay,
-      23,
-      59,
-      59,
-      999,
-    );
-
-    int spendingBetween(DateTime start, DateTime end) => transactions
-        .where(
-          (transaction) =>
-              !transaction.transactionDate.isBefore(start) &&
-              !transaction.transactionDate.isAfter(end) &&
-              (transaction.category.type == CategoryType.expense ||
-                  transaction.category.type == CategoryType.loan),
-        )
-        .fold(0, (sum, transaction) => sum + transaction.amount);
-
-    return (
-      current: spendingBetween(currentStart, currentEnd),
-      previous: spendingBetween(previousStart, previousEnd),
-    );
-  }
-
   String _formatDifference(int difference) => difference == 0
       ? _formatVND(0)
       : '${difference > 0 ? '+' : '-'}${_formatVND(difference.abs())}';
 
-  String _formatVND(int amount) {
-    final formatted = amount.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (match) => '.',
-    );
-    return '$formatted đ';
-  }
+  String _formatVND(int amount) =>
+      CurrencyFormatter.formatVNDWithSymbol(amount);
 }
 
 class _CardLoadingState extends StatelessWidget {
@@ -315,4 +157,43 @@ class _CardLoadingState extends StatelessWidget {
   Widget build(BuildContext context) {
     return const HomeCardSkeleton(type: HomeCardSkeletonType.spending);
   }
+}
+
+({int current, int previous, int limit, int covered}) monthlySpending(
+  List<TransactionViewData> transactions,
+  List<BudgetViewData> budgets,
+  DateTime now,
+) {
+  final start = DateTime(now.year, now.month);
+  final previousStart = DateTime(now.year, now.month - 1);
+  final previousDays = DateTime(now.year, now.month, 0).day;
+  final previousEnd = DateTime(
+    now.year,
+    now.month - 1,
+    now.day.clamp(1, previousDays) + 1,
+  );
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
+  final next = DateTime(now.year, now.month + 1);
+  final ids = <String>{};
+  int limit = 0, current = 0, previous = 0, covered = 0;
+  for (final b in budgets) {
+    if (b.startDate.isBefore(next) && !b.endDate.isBefore(start)) {
+      ids.add(b.categoryId);
+      limit += b.estimatedAmount;
+    }
+  }
+  for (final tx in transactions) {
+    final date = tx.transactionDate;
+    if (tx.category.type != CategoryType.expense) continue;
+    if (!date.isBefore(start) && date.isBefore(tomorrow)) {
+      current += tx.amount;
+      if (ids.contains(tx.category.id) ||
+          ids.contains(tx.category.parentCategoryId)) {
+        covered += tx.amount;
+      }
+    } else if (!date.isBefore(previousStart) && date.isBefore(previousEnd)) {
+      previous += tx.amount;
+    }
+  }
+  return (current: current, previous: previous, limit: limit, covered: covered);
 }

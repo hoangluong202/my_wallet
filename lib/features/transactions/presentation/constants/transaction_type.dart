@@ -1,3 +1,4 @@
+import '../../../../core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import '../../../categories/domain/category.dart';
 
@@ -18,13 +19,13 @@ class TransactionTypeStyle {
 class TransactionTypeConstants {
   static final Map<CategoryType, TransactionTypeStyle> styles = {
     CategoryType.income: const TransactionTypeStyle(
-      amountColor: Color(0xFF2E7D32), // Colors.green.shade700
+      amountColor: AppTheme.income,
       bgColor: Color(0xFFE8F5E9), // Colors.green.shade50
       label: 'Income',
       amountPrefix: '+',
     ),
     CategoryType.expense: const TransactionTypeStyle(
-      amountColor: Color(0xFFF44336), // Colors.red
+      amountColor: AppTheme.expense,
       bgColor: Color(0xFFFFEBEE), // Colors.red.shade50
       label: 'Expense',
       amountPrefix: '-',

@@ -1,3 +1,4 @@
+import 'features/transactions/presentation/detail/transaction_details_page.dart';
 import 'package:flutter/material.dart';
 import 'core/constants/navigation_items.dart';
 import 'core/widgets/bottom_navigation/custom_bottom_bar.dart';
@@ -17,18 +18,13 @@ class MainScaffold extends StatefulWidget {
 
 class _MainScaffoldState extends State<MainScaffold> {
   int _selectedIndex = 0;
-  int _transactionsPageVersion = 0;
+
   late final List<Widget?> _pages;
 
   @override
   void initState() {
     super.initState();
-    _pages = [
-      const HomePage(),
-      null,
-      null,
-      null,
-    ];
+    _pages = [const HomePage(), null, null, null];
   }
 
   void _onTabSelected(int index) {
@@ -41,9 +37,7 @@ class _MainScaffoldState extends State<MainScaffold> {
   Widget _createPage(int index) {
     switch (index) {
       case 1:
-        return TransactionsPage(
-          key: ValueKey('transactions_$_transactionsPageVersion'),
-        );
+        return const TransactionsPage();
       case 2:
         return const BudgetPage();
       case 3:
@@ -54,18 +48,39 @@ class _MainScaffoldState extends State<MainScaffold> {
   }
 
   void _onFabPressed() async {
+    String? savedId;
     final result = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => const AddTransactionPage()),
+      MaterialPageRoute(
+        builder: (context) => AddTransactionPage(onSaved: (id) => savedId = id),
+      ),
     );
 
     if (mounted && result == true) {
-      if (mounted) {
-        setState(() {
-          _transactionsPageVersion++;
-          _pages[1] = _createPage(1);
-          _selectedIndex = 1;
-        });
+      _onTabSelected(1);
+      final id = savedId;
+      if (id != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: const Text('Saved'),
+              action: SnackBarAction(
+                label: 'View',
+                onPressed: () {
+                  if (mounted) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            TransactionDetailsPage(transactionId: id),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+          );
       }
     }
   }

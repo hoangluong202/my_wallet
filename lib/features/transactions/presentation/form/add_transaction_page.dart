@@ -1,3 +1,4 @@
+import '../widgets/transaction_form_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:my_wallet/features/transactions/presentation/form/category_selector.dart';
 import '../../../../core/widgets/header/detail_header.dart';
@@ -20,7 +21,8 @@ import '../widgets/form_card_section.dart';
 import '../constants/form_constants.dart';
 
 class AddTransactionPage extends StatefulWidget {
-  const AddTransactionPage({super.key});
+  const AddTransactionPage({super.key, this.onSaved});
+  final ValueChanged<String>? onSaved;
 
   @override
   State<AddTransactionPage> createState() => _AddTransactionPageState();
@@ -78,7 +80,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      backgroundColor: Colors.grey.shade50,
+
       body: SafeArea(
         child: Column(
           children: [
@@ -125,26 +127,21 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   }
 
   Widget _buildForm() {
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.symmetric(
-        horizontal: FormConstants.formHorizontalPadding,
-        vertical: FormConstants.formVerticalPadding,
-      ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildCategoryTypeSelector(),
-            const SizedBox(height: FormConstants.sectionSpacing),
-            _buildFormCard(),
-            const SizedBox(height: 20),
-            _buildSubmitButton(),
-            const SizedBox(height: FormConstants.buttonBottomSpacing),
-          ],
-        ),
-      ),
+    return TransactionFormLayout(
+      formKey: _formKey,
+      submit: _buildSubmitButton(),
+      children: [
+        _buildCategoryTypeSelector(),
+        _buildAmountSection(),
+        const Divider(),
+        _buildCategorySection(),
+        const Divider(),
+        _buildWalletSection(),
+        const Divider(),
+        _buildDateSection(),
+        const Divider(),
+        _buildNoteSection(),
+      ],
     );
   }
 
@@ -155,48 +152,9 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     );
   }
 
-  Widget _buildFormCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(FormConstants.cardBorderRadius),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: FormConstants.cardShadowOpacity,
-            ),
-            blurRadius: FormConstants.cardShadowBlurRadius,
-            offset: const Offset(0, FormConstants.cardElevation),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          _buildAmountSection(),
-          _buildDivider(),
-
-          _buildCategorySection(),
-          _buildDivider(),
-
-          _buildWalletSection(),
-          _buildDivider(),
-
-          _buildDateSection(),
-          _buildDivider(),
-
-          _buildNoteSection(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDivider() {
-    return Divider(height: 1, color: Colors.grey.shade200);
-  }
-
   Widget _buildPicker({required Widget child, required String? error}) {
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -282,7 +240,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
 
   Widget _buildDateSection() {
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: DateSection(
         selectedDate: _controller.formState.selectedDate,
         onDateChanged: _onDateChanged,
@@ -340,13 +298,17 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     try {
       final submission = _controller.submitTransaction();
       setState(() {});
-      await submission;
+      final id = await submission;
 
       if (mounted) {
-        SuccessNotification.show(
-          context: context,
-          message: FormConstants.successMessage,
-        );
+        if (widget.onSaved != null) {
+          widget.onSaved!(id);
+        } else {
+          SuccessNotification.show(
+            context: context,
+            message: FormConstants.successMessage,
+          );
+        }
         Navigator.pop(context, true);
       }
     } catch (e) {

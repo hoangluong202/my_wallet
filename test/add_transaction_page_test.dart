@@ -1,3 +1,4 @@
+import 'package:my_wallet/app.dart';
 import 'package:drift/drift.dart' show DatabaseConnection, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -56,8 +57,11 @@ void main() {
     }
   }
 
-  Future<void> openForm(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(360, 740);
+  Future<void> openForm(
+    WidgetTester tester, {
+    Size size = const Size(360, 740),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -84,6 +88,45 @@ void main() {
     matching: find.byType(TextFormField),
   );
 
+  testWidgets('save stays above keyboard on compact screens', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    addTearDown(tester.view.reset);
+    await seed();
+    await openForm(tester, size: const Size(320, 640));
+    final save = find.text('Save Transaction');
+    expect(save.hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(save).dy, lessThan(360));
+  });
+  testWidgets('adding an expense keeps income filter and offers detail', (
+    tester,
+  ) async {
+    await seed();
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    await tap(tester, 'Transactions');
+    await tap(tester, 'Filters');
+    await tap(tester, 'Income');
+    await tap(tester, 'Apply filters');
+    await tester.tap(find.byTooltip('Add transaction'));
+    await tester.pumpAndSettle();
+    await tester.enterText(amount, '5000');
+    await tap(tester, 'Select a category');
+    await tap(tester, 'Food');
+    await tap(tester, 'Select a wallet');
+    await tap(tester, 'Cash');
+    await tap(tester, 'Save Transaction');
+    expect(find.text('No matching transactions'), findsOneWidget);
+    expect(find.text('View'), findsOneWidget);
+    await tap(tester, 'View');
+    expect(find.text('Food'), findsWidgets);
+    await tester.tap(find.byIcon(Icons.arrow_back).first);
+    await tester.pumpAndSettle();
+    expect(find.text('No matching transactions'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('requires explicit choices and excludes archived wallets', (
     tester,
   ) async {

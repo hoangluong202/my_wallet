@@ -7,7 +7,6 @@ import 'transaction_filter_sheet.dart';
 import '../model/transaction_filter.dart';
 import '../model/transaction_view_data.dart';
 import '../viewmodel/transactions_viewmodel.dart';
-import '../../../wallets/presentation/list/wallets_viewmodel.dart';
 
 class TransactionsPage extends StatefulWidget {
   const TransactionsPage({super.key});
@@ -18,15 +17,14 @@ class TransactionsPage extends StatefulWidget {
 
 class _TransactionsPageState extends State<TransactionsPage> {
   late final TransactionsViewModel _viewModel;
-  late final WalletsViewModel _walletsViewModel;
 
   @override
   void initState() {
     super.initState();
     _viewModel = getIt<TransactionsViewModel>();
-    _walletsViewModel = getIt<WalletsViewModel>();
   }
 
+  DateTime? selectedMonth;
   TransactionFilter filter = const TransactionFilter();
 
   Future<void> openFilters() async {
@@ -62,13 +60,6 @@ class _TransactionsPageState extends State<TransactionsPage> {
         return TransactionsTabContent(
           key: PageStorageKey((start, applied)),
           transactions: rows,
-          walletsStream: _walletsViewModel.walletsStream.map(
-            (items) => items
-                .where(
-                  (w) => applied.wallet == null || w.id == applied.wallet!.id,
-                )
-                .toList(),
-          ),
           isFuture: future,
           showSummary: !future,
         );
@@ -100,33 +91,54 @@ class _TransactionsPageState extends State<TransactionsPage> {
             'This Month',
             'Future',
           ];
-          final thisMonthIndex = pastMonths.length;
-
+          final selected = selectedMonth == null
+              ? -1
+              : periods.indexOf(selectedMonth!);
           return DefaultTabController(
-            // Dùng một ObjectKey dựa trên độ dài titles để tránh lỗi rebuild sai index
-            key: ObjectKey(tabTitles.length),
-            length: tabTitles.length,
-            initialIndex: thisMonthIndex,
+            key: ValueKey(periods.join(',')),
+            length: periods.length,
+            initialIndex: selected < 0 ? pastMonths.length : selected,
             child: Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      TextButton.icon(
-                        onPressed: openFilters,
-                        icon: const Icon(Icons.tune_rounded),
-                        label: const Text('Filters'),
+                Row(
+                  children: [
+                    if (filter.useTabs)
+                      Expanded(
+                        child: TabBar(
+                          isScrollable: true,
+                          tabAlignment: TabAlignment.start,
+                          labelPadding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                          ),
+                          onTap: (i) => selectedMonth = periods[i],
+                          tabs: tabTitles
+                              .map((title) => Tab(text: title))
+                              .toList(),
+                        ),
                       ),
-                      if (filter.active) ...[
+                    if (!filter.useTabs)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 16),
+                          child: Text(filter.period),
+                        ),
+                      ),
+                    TextButton(
+                      onPressed: openFilters,
+                      child: const Text('Filters'),
+                    ),
+                  ],
+                ),
+                if (filter.active)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16),
+                    child: Row(
+                      children: [
                         Expanded(
-                          child: InkWell(
-                            onTap: openFilters,
-                            child: Text(
-                              filter.label,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                          child: Text(
+                            filter.criteria.isEmpty
+                                ? 'Filtered by date'
+                                : filter.criteria,
                           ),
                         ),
                         IconButton(
@@ -135,37 +147,33 @@ class _TransactionsPageState extends State<TransactionsPage> {
                           icon: const Icon(Icons.close),
                         ),
                       ],
-                    ],
-                  ),
-                ),
-                if (filter.useTabs)
-                  Container(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          color: Colors.grey.shade200,
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                    child: TabBar(
-                      isScrollable: tabTitles.length > 3,
-                      labelColor: Theme.of(context).colorScheme.primary,
-                      unselectedLabelColor: Colors.grey.shade500,
-                      indicatorColor: Theme.of(context).colorScheme.primary,
-                      tabs: tabTitles.map((title) => Tab(text: title)).toList(),
                     ),
                   ),
                 Expanded(
                   child: filter.useTabs
-                      ? TabBarView(
-                          children: List.generate(
-                            periods.length,
-                            (index) => results(
-                              periods[index],
-                              future: index == periods.length - 1,
-                            ),
-                          ),
+                      ? Builder(
+                          builder: (context) =>
+                              NotificationListener<ScrollEndNotification>(
+                                onNotification: (event) {
+                                  if (event.depth == 0 &&
+                                      event.metrics.axis == Axis.horizontal) {
+                                    selectedMonth =
+                                        periods[DefaultTabController.of(
+                                          context,
+                                        ).index];
+                                  }
+                                  return false;
+                                },
+                                child: TabBarView(
+                                  children: List.generate(
+                                    periods.length,
+                                    (index) => results(
+                                      periods[index],
+                                      future: index == periods.length - 1,
+                                    ),
+                                  ),
+                                ),
+                              ),
                         )
                       : results(current),
                 ),

@@ -308,12 +308,7 @@ void main() {
           .toList();
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: TransactionsTabContent(
-              transactions: items,
-              walletsStream: const Stream.empty(),
-            ),
-          ),
+          home: Scaffold(body: TransactionsTabContent(transactions: items)),
         ),
       );
       await tester.pumpAndSettle();

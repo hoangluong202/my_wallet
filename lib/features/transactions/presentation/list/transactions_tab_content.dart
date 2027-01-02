@@ -1,13 +1,13 @@
+import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/widgets/list_feedback.dart';
-import 'package:my_wallet/core/utils/currency_formatter.dart';
 import '../model/transaction_view_data.dart';
 import '../detail/transaction_details_page.dart';
 import 'transaction_item_card.dart';
 import '../../../categories/domain/category.dart';
 import 'transaction_summary_card.dart';
 import 'package:intl/intl.dart';
-import '../../../wallets/presentation/model/wallet_view_data.dart';
 
 typedef _DayHeader = ({DateTime date, int netDifference});
 
@@ -15,14 +15,12 @@ class TransactionsTabContent extends StatefulWidget {
   final List<TransactionViewData> transactions;
   final bool isFuture;
   final bool showSummary;
-  final Stream<List<WalletViewData>> walletsStream;
 
   const TransactionsTabContent({
     super.key,
     required this.transactions,
     this.isFuture = false,
     this.showSummary = true,
-    required this.walletsStream,
   });
 
   @override
@@ -31,6 +29,7 @@ class TransactionsTabContent extends StatefulWidget {
 
 class _TransactionsTabContentState extends State<TransactionsTabContent> {
   final List<Object> _rows = [];
+  int borrowed = 0, lent = 0;
   int _totalIncome = 0;
   int _totalExpense = 0;
 
@@ -87,6 +86,8 @@ class _TransactionsTabContentState extends State<TransactionsTabContent> {
     }
 
     _rows.clear();
+    borrowed = 0;
+    lent = 0;
     for (var entry in groupedMap.entries) {
       int totalIncreased = 0;
       int totalDecreased = 0;
@@ -96,6 +97,10 @@ class _TransactionsTabContentState extends State<TransactionsTabContent> {
           totalIncreased += tx.amount;
         } else if (tx.category.type == CategoryType.expense) {
           totalDecreased += tx.amount;
+        } else if (tx.category.type == CategoryType.debt) {
+          borrowed += tx.amount;
+        } else if (tx.category.type == CategoryType.loan) {
+          lent += tx.amount;
         }
       }
       income += totalIncreased;
@@ -126,13 +131,12 @@ class _TransactionsTabContentState extends State<TransactionsTabContent> {
       itemBuilder: (context, index) {
         // Sử dụng Widget Custom mới tại đây
         if (hasSummary && index == 0) {
-          return StreamBuilder<List<WalletViewData>>(
-            stream: widget.walletsStream,
-            builder: (context, snapshot) => TransactionsSummaryCard(
-              totalIncome: _totalIncome,
-              totalExpense: _totalExpense,
-              wallets: snapshot.data ?? const [],
-            ),
+          return TransactionsSummaryCard(
+            totalIncome: _totalIncome,
+            totalExpense: _totalExpense,
+            borrowed: borrowed,
+            lent: lent,
+            count: widget.transactions.length,
           );
         }
 
@@ -149,9 +153,8 @@ class _TransactionsTabContentState extends State<TransactionsTabContent> {
 
         return Padding(
           padding: EdgeInsets.only(bottom: 8.0, top: dataIndex == 0 ? 4 : 14),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
             children: [
               Text(
                 dateString,
@@ -172,7 +175,9 @@ class _TransactionsTabContentState extends State<TransactionsTabContent> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: group.netDifference > 0 ? Colors.green : Colors.red,
+                    color: group.netDifference > 0
+                        ? AppTheme.income
+                        : AppTheme.expense,
                   ),
                 ),
             ],

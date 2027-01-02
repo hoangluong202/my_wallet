@@ -30,8 +30,9 @@ class TransactionFilter {
         : '${format.format(dates.start)} – ${format.format(dates.end)}';
   }
 
-  String get label => [
-    if (!useTabs) period,
+  String get label =>
+      [if (!useTabs) period, if (criteria.isNotEmpty) criteria].join(' · ');
+  String get criteria => [
     for (final type in types) TransactionTypeConstants.getStyle(type).label,
     if (category != null) category!.name,
     if (wallet != null) wallet!.name,

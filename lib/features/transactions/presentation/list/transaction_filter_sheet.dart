@@ -82,6 +82,35 @@ class _TransactionFilterSheetState extends State<TransactionFilterSheet> {
     final selected = value == null
         ? null
         : items.where((item) => id(item) == id(value)).firstOrNull;
+    if (items.length > 12) {
+      return Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.search),
+              label: Text(
+                selected == null
+                    ? 'All ${label.toLowerCase()}'
+                    : name(selected),
+              ),
+              onPressed: () async {
+                final result = await showSearch<T?>(
+                  context: context,
+                  delegate: _OptionSearch(items, name, label),
+                );
+                if (mounted && result != null) setState(() => change(result));
+              },
+            ),
+          ),
+          if (value != null)
+            IconButton(
+              tooltip: 'Clear $label',
+              icon: const Icon(Icons.close),
+              onPressed: () => setState(() => change(null)),
+            ),
+        ],
+      );
+    }
     return DropdownButtonFormField<T>(
       key: ValueKey((label, selected)),
       initialValue: selected,
@@ -110,121 +139,174 @@ class _TransactionFilterSheetState extends State<TransactionFilterSheet> {
   Widget build(BuildContext context) {
     final heading = Theme.of(context).textTheme.titleSmall;
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Filters',
-                    style: Theme.of(context).textTheme.titleLarge,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Filters',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          types.clear();
+                          wallet = null;
+                          category = null;
+                          range = null;
+                          allTime = false;
+                        }),
+                        child: const Text('Reset'),
+                      ),
+                    ],
                   ),
-                ),
-                TextButton(
-                  onPressed: () => setState(() {
-                    types.clear();
-                    wallet = null;
-                    category = null;
-                    range = null;
-                    allTime = false;
-                  }),
-                  child: const Text('Reset'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text('Date', style: heading),
-            Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  label: const Text('Month tabs'),
-                  selected: draft.useTabs,
-                  onSelected: (_) => setPeriod(null),
-                ),
-                ChoiceChip(
-                  label: const Text('All time'),
-                  selected: allTime,
-                  onSelected: (_) => setPeriod(null, all: true),
-                ),
-                ChoiceChip(
-                  label: const Text('Day'),
-                  selected: range != null && range!.start == range!.end,
-                  onSelected: (_) => pick(true),
-                ),
-                ChoiceChip(
-                  label: const Text('Date range'),
-                  selected: range != null && range!.start != range!.end,
-                  onSelected: (_) => pick(false),
-                ),
-              ],
-            ),
-            if (range != null) Text(draft.period),
-            const SizedBox(height: 16),
-            Text('Type', style: heading),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final type in CategoryType.values)
-                  FilterChip(
-                    label: Text(TransactionTypeConstants.getStyle(type).label),
-                    selected: types.contains(type),
-                    onSelected: (selected) => setState(() {
-                      if (selected) {
-                        types.add(type);
-                      } else {
-                        types.remove(type);
-                      }
-                      if (types.isNotEmpty && !types.contains(category?.type)) {
-                        category = null;
-                      }
-                    }),
+                  const SizedBox(height: 12),
+                  Text('Date', style: heading),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Month tabs'),
+                        selected: draft.useTabs,
+                        onSelected: (_) => setPeriod(null),
+                      ),
+                      ChoiceChip(
+                        label: const Text('All time'),
+                        selected: allTime,
+                        onSelected: (_) => setPeriod(null, all: true),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Day'),
+                        selected: range != null && range!.start == range!.end,
+                        onSelected: (_) => pick(true),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Date range'),
+                        selected: range != null && range!.start != range!.end,
+                        onSelected: (_) => pick(false),
+                      ),
+                    ],
                   ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            LiveData<List<CategoryViewData>>(
-              label: 'categories',
-              load: () => categories.categoriesStream,
-              builder: (context, items) {
-                final names = {for (final c in items) c.id: c.name};
-                return picker<CategoryViewData>(
-                  'Categories',
-                  items
-                      .where((c) => types.isEmpty || types.contains(c.type))
-                      .toList(),
-                  category,
-                  (c) => c.id,
-                  (c) => c.parentCategoryId == null
-                      ? c.name
-                      : '${names[c.parentCategoryId] ?? "Other"} › ${c.name}',
-                  (c) => category = c,
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-            LiveData<List<WalletViewData>>(
-              label: 'wallets',
-              load: () => wallets.walletsStream,
-              builder: (context, items) => picker<WalletViewData>(
-                'Wallets',
-                items,
-                wallet,
-                (w) => w.id,
-                (w) => w.isArchived ? '${w.name} (archived)' : w.name,
-                (w) => wallet = w,
+                  if (range != null) Text(draft.period),
+                  const SizedBox(height: 16),
+                  Text('Type', style: heading),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final type in CategoryType.values)
+                        FilterChip(
+                          label: Text(
+                            TransactionTypeConstants.getStyle(type).label,
+                          ),
+                          selected: types.contains(type),
+                          onSelected: (selected) => setState(() {
+                            if (selected) {
+                              types.add(type);
+                            } else {
+                              types.remove(type);
+                            }
+                            if (types.isNotEmpty &&
+                                !types.contains(category?.type)) {
+                              category = null;
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  LiveData<List<CategoryViewData>>(
+                    label: 'categories',
+                    load: () => categories.categoriesStream,
+                    builder: (context, items) {
+                      final names = {for (final c in items) c.id: c.name};
+                      return picker<CategoryViewData>(
+                        'Categories',
+                        items
+                            .where(
+                              (c) => types.isEmpty || types.contains(c.type),
+                            )
+                            .toList(),
+                        category,
+                        (c) => c.id,
+                        (c) => c.parentCategoryId == null
+                            ? c.name
+                            : '${names[c.parentCategoryId] ?? "Other"} › ${c.name}',
+                        (c) => category = c,
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  LiveData<List<WalletViewData>>(
+                    label: 'wallets',
+                    load: () => wallets.walletsStream,
+                    builder: (context, items) => picker<WalletViewData>(
+                      'Wallets',
+                      items,
+                      wallet,
+                      (w) => w.id,
+                      (w) => w.isArchived ? '${w.name} (archived)' : w.name,
+                      (w) => wallet = w,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
               ),
             ),
-            const SizedBox(height: 20),
-            FilledButton(
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: FilledButton(
               onPressed: () => Navigator.pop(context, draft),
               child: const Text('Apply filters'),
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OptionSearch<T extends Object> extends SearchDelegate<T?> {
+  _OptionSearch(this.items, this.name, String label)
+    : super(searchFieldLabel: label);
+  final List<T> items;
+  final String Function(T) name;
+  @override
+  List<Widget> buildActions(BuildContext context) => [
+    IconButton(
+      tooltip: 'Clear',
+      onPressed: () => query = '',
+      icon: const Icon(Icons.clear),
+    ),
+  ];
+  @override
+  Widget buildLeading(BuildContext context) =>
+      BackButton(onPressed: () => close(context, null));
+  @override
+  Widget buildResults(BuildContext context) => buildSuggestions(context);
+  @override
+  Widget buildSuggestions(BuildContext context) {
+    final matches = items
+        .where(
+          (item) =>
+              name(item).toLowerCase().contains(query.trim().toLowerCase()),
+        )
+        .toList();
+    if (matches.isEmpty) return const Center(child: Text('No matches'));
+    return ListView.builder(
+      itemCount: matches.length,
+      itemBuilder: (_, i) => ListTile(
+        title: Text(name(matches[i])),
+        onTap: () => close(context, matches[i]),
       ),
     );
   }

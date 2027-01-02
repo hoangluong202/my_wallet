@@ -1,3 +1,4 @@
+import '../../../../core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../constants/transaction_type.dart';
@@ -17,103 +18,84 @@ class TransactionItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = TransactionTypeConstants.getStyle(transaction.category.type);
-    final updatedTime = DateFormat(
-      'HH:mm dd/MM/yyyy',
-    ).format(transaction.updatedAt);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12.0),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          color: Colors.white,
-          border: Border.all(color: Colors.grey.shade200, width: 1),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+    final time = DateFormat('HH:mm').format(transaction.transactionDate);
+    final note = transaction.note?.trim() ?? '';
+    final theme = Theme.of(context);
+    final amount = Text(
+      '${style.amountPrefix}${CurrencyFormatter.formatVNDWithSymbol(transaction.amount)}',
+      style: theme.textTheme.titleMedium?.copyWith(
+        color: style.amountColor,
+        fontFeatures: AppTheme.digits,
+      ),
+    );
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(transaction.category.name, style: theme.textTheme.titleMedium),
+        Text(
+          '${transaction.wallet.name} · $time',
+          style: theme.textTheme.bodySmall,
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(14.0),
-          child: Row(
-            children: [
-              // Leading Icon
-              Container(
-                decoration: BoxDecoration(
-                  color: style.bgColor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                padding: const EdgeInsets.all(10),
-                child: Icon(
-                  transaction.category.icon,
-                  color: style.amountColor,
-                  size: 26,
-                ),
-              ),
-              const SizedBox(width: 14),
-
-              // Middle Content
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      transaction.category.name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      transaction.note ?? '',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey.shade600,
-                        fontWeight: FontWeight.w400,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-
-              // Amount and Badge
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '${style.amountPrefix}${CurrencyFormatter.formatVNDWithSymbol(transaction.amount)}',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: style.amountColor,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    updatedTime,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.grey.shade600,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 8),
-
-              // Arrow Icon
-              Icon(Icons.chevron_right, color: Colors.grey.shade400, size: 20),
-            ],
+        if (note.isNotEmpty)
+          Text(
+            note,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall,
           ),
-        ),
+      ],
+    );
+    return InkWell(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                Icon(
+                  transaction.category.icon,
+                  size: 20,
+                  color: style.amountColor,
+                  semanticLabel: style.label,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      if (box.maxWidth <
+                          300 * MediaQuery.textScalerOf(context).scale(1)) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            info,
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: amount,
+                            ),
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: info),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: amount,
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(),
+        ],
       ),
     );
   }

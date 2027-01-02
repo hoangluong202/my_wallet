@@ -90,7 +90,7 @@ class AddTransactionController {
   }
 
   // Submit transaction
-  Future<void> submitTransaction() async {
+  Future<String> submitTransaction() async {
     if (!validateForm()) {
       throw Exception('Form is not valid');
     }
@@ -99,7 +99,7 @@ class AddTransactionController {
 
     try {
       final transaction = TransactionPayload.fromFormState(_formState);
-      await _transactionViewModel.addTransaction(transaction);
+      return await _transactionViewModel.addTransaction(transaction);
     } finally {
       _isSubmitting = false;
     }

@@ -114,6 +114,8 @@ void main() {
     await tap('All wallets');
     await tap('Bank (archived)');
     await tap('Apply filters');
+    expect(find.text('Bank · 23:59'), findsOneWidget);
+    expect(find.text('Bank · 00:00'), findsOneWidget);
     expect(
       tester
           .widget<TransactionsTabContent>(find.byType(TransactionsTabContent))

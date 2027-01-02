@@ -16,12 +16,12 @@ class FormCardSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FormSectionLabel(title: title, icon: icon),
-          const SizedBox(height: 12),
+          const SizedBox(height: 4),
           child,
         ],
       ),

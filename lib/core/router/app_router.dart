@@ -3,7 +3,6 @@ import '../../main_scaffold.dart';
 import '../../features/transactions/presentation/form/add_transaction_page.dart';
 import '../../features/wallets/presentation/form/wallet_form_page.dart';
 import '../../features/wallets/presentation/detail/wallet_detail_page.dart';
-import '../../features/wallets/presentation/history/wallet_history_page.dart';
 import '../../features/wallets/presentation/model/wallet_view_data.dart';
 
 class AppRouter {
@@ -12,7 +11,6 @@ class AppRouter {
   static const String addWallet = '/add-wallet';
   static const String editWallet = '/edit-wallet';
   static const String walletDetail = '/wallet-detail';
-  static const String walletHistory = '/wallet-history';
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -35,12 +33,6 @@ class AppRouter {
         final args = settings.arguments as WalletDetailArguments;
         return MaterialPageRoute(
           builder: (_) => WalletDetailPage(walletId: args.wallet.id),
-        );
-
-      case walletHistory:
-        final args = settings.arguments as WalletHistoryArguments;
-        return MaterialPageRoute(
-          builder: (_) => WalletHistoryPage(wallet: args.wallet),
         );
 
       default:
@@ -76,15 +68,5 @@ class WalletDetailArguments {
     required this.onEdit,
     required this.onDelete,
     required this.onHistory,
-  });
-}
-
-class WalletHistoryArguments {
-  final WalletViewData wallet;
-  final String walletName;
-
-  const WalletHistoryArguments({
-    required this.wallet,
-    required this.walletName,
   });
 }

@@ -1,3 +1,4 @@
+import '../../../../core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/utils/thousand_separator_input_formatter.dart';
 
@@ -15,7 +16,8 @@ class AmountSection extends StatelessWidget {
       autovalidateMode: AutovalidateMode.onUserInteraction,
       keyboardType: TextInputType.number,
       inputFormatters: [ThousandSeparatorInputFormatter()],
-      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+      style: AppTheme.amount,
+      textAlign: TextAlign.end,
       decoration: InputDecoration(
         hintText: '0',
         hintStyle: TextStyle(fontSize: 24, color: Colors.grey.shade300),

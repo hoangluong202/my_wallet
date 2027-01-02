@@ -1,9 +1,12 @@
+import '../widgets/transaction_form_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/widgets/header/detail_header.dart';
 import '../../../../core/widgets/notification_widget.dart';
 import '../../../../core/di/injector.dart';
-import '../../../../core/utils/thousand_separator_input_formatter.dart';
+import '../widgets/amount_section.dart';
+import '../widgets/submit_button.dart';
+import '../widgets/form_card_section.dart';
 import '../viewmodel/transactions_viewmodel.dart';
 import '../../../categories/presentation/list/categories_viewmodel.dart';
 import '../../../wallets/presentation/list/wallets_viewmodel.dart';
@@ -69,7 +72,7 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      backgroundColor: Colors.grey.shade50,
+
       body: SafeArea(
         child: Column(
           children: [
@@ -89,140 +92,38 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
   }
 
   Widget _buildForm() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildCategoryTypeSelector(widget.transaction.category.type),
-            const SizedBox(height: 16),
-            _buildFormCard(),
-            const SizedBox(height: 20),
-            _buildSubmitButton(),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+    return TransactionFormLayout(
+      formKey: _formKey,
+      submit: _buildSubmitButton(),
+      children: [
+        _buildCategoryTypeSelector(widget.transaction.category.type),
+        _buildAmountSection(),
+        const Divider(),
+        _buildCategorySection(),
+        const Divider(),
+        _buildWalletSection(),
+        const Divider(),
+        _buildDateSection(),
+        const Divider(),
+        _buildNoteSection(),
+      ],
     );
   }
 
   Widget _buildCategoryTypeSelector(CategoryType type) {
     final label = LabelHelper.getCategoryLabel(type);
     final icon = CategoryTypeIcons.typeIcons[type]!;
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: icon.color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: icon.color, width: 2),
-            ),
-            child: Icon(icon.icon, color: icon.color, size: 28),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Transaction Type',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey.shade600,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: icon.color,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.lock_outline, size: 16, color: Colors.grey.shade600),
-                const SizedBox(width: 4),
-                Text(
-                  'Locked',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey.shade600,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon.icon, color: icon.color),
+      title: Text(label),
+      trailing: const Icon(Icons.lock_outline, size: 18),
     );
-  }
-
-  Widget _buildFormCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          _buildCategorySection(),
-          _buildDivider(),
-          _buildAmountSection(),
-          _buildDivider(),
-          _buildWalletSection(),
-          _buildDivider(),
-          _buildDateSection(),
-          _buildDivider(),
-          _buildNoteSection(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDivider() {
-    return Divider(height: 1, color: Colors.grey.shade200);
   }
 
   Widget _buildCategorySection() {
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: StreamBuilder<List<CategoryViewData>>(
         stream: _categoriesViewModel.categoriesStream,
         builder: (context, snapshot) {
@@ -247,13 +148,6 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
               .where((cat) => cat.type == _formState.selectedType)
               .toList();
 
-          if (_formState.selectedCategoryId == null &&
-              filteredCategories.isNotEmpty) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              _onCategoryChanged(filteredCategories.first.id);
-            });
-          }
-
           return CategorySelector(
             categories: filteredCategories,
             selectedId: _formState.selectedCategoryId,
@@ -272,39 +166,11 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
   }
 
   Widget _buildAmountSection() {
-    return _buildCardSection(
+    return FormCardSection(
       title: 'Amount',
       icon: Icons.payments_outlined,
-      child: TextFormField(
+      child: AmountSection(
         controller: _amountController,
-        autofocus: false,
-        keyboardType: TextInputType.number,
-        inputFormatters: [ThousandSeparatorInputFormatter()],
-        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-        decoration: InputDecoration(
-          hintText: '0',
-          hintStyle: TextStyle(fontSize: 24, color: Colors.grey.shade300),
-          suffixText: ' ₫',
-          suffixStyle: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w600,
-            color: Colors.grey.shade600,
-            letterSpacing: 0.5,
-          ),
-          border: InputBorder.none,
-          contentPadding: EdgeInsets.zero,
-        ),
-        validator: (value) {
-          if (value == null || value.isEmpty) {
-            return 'Please enter an amount';
-          }
-          final amount = _parseAmount(value);
-          if (amount <= 0) {
-            return 'Amount must be greater than 0';
-          }
-          return null;
-        },
-        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
         onChanged: (value) {
           _formState = _formState.copyWith(amount: value);
         },
@@ -314,7 +180,7 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
 
   Widget _buildWalletSection() {
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: StreamBuilder<List<WalletViewData>>(
         stream: _walletsViewModel.walletsStream,
         builder: (context, snapshot) {
@@ -356,7 +222,7 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
 
   Widget _buildDateSection() {
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: DateSection(
         selectedDate: _formState.selectedDate,
         onDateChanged: (date) {
@@ -370,7 +236,7 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
   }
 
   Widget _buildNoteSection() {
-    return _buildCardSection(
+    return FormCardSection(
       title: 'Note',
       icon: Icons.notes_outlined,
       child: TextFormField(
@@ -389,48 +255,17 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
     );
   }
 
-  Widget _buildSubmitButton() {
-    return Container(
-      width: double.infinity,
-      height: 56,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Colors.blue.shade600, Colors.blue.shade700],
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.blue.withValues(alpha: 0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ElevatedButton(
-        onPressed: _formState.isValid ? _submitForm : null,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.transparent,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-        child: const Text(
-          'Save Transaction',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      ),
-    );
-  }
-
+  bool _saving = false;
+  Widget _buildSubmitButton() => SubmitButton(
+    onPressed: _saving ? null : _submitForm,
+    label: _saving ? 'Saving...' : 'Save Transaction',
+  );
   Future<void> _submitForm() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
     if (!_formState.isValid) return;
 
+    setState(() => _saving = true);
     try {
       final transaction = TransactionPayload(
         id: widget.transaction.id,
@@ -460,39 +295,9 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
           duration: const Duration(seconds: 10),
         );
       }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-  }
-
-  Widget _buildCardSection({
-    required String title,
-    required IconData icon,
-    required Widget child,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: Colors.grey.shade600),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.grey.shade600,
-                  letterSpacing: 0.3,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          child,
-        ],
-      ),
-    );
   }
 
   @override
