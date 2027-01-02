@@ -13,8 +13,10 @@ class MonthlySpendingComparisonCard extends StatelessWidget {
     super.key,
     required this.transactionsStream,
     required this.budgetsStream,
+    this.onBudget,
   });
 
+  final VoidCallback? onBudget;
   final Stream<List<TransactionViewData>> Function() transactionsStream;
   final Stream<List<BudgetViewData>> Function() budgetsStream;
 
@@ -163,6 +165,17 @@ class MonthlySpendingComparisonCard extends StatelessWidget {
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
+                    if (onBudget != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: onBudget,
+                          icon: const Icon(Icons.pie_chart_outline),
+                          label: Text(
+                            hasBudget ? 'View budget' : 'Plan budget',
+                          ),
+                        ),
+                      ),
                   ],
                 );
               },

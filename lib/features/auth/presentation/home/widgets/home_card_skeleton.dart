@@ -129,7 +129,7 @@ class _CategorySkeleton extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _Bone(width: 155, height: 18),
+              Flexible(child: _Bone(width: 155, height: 18)),
               _Bone(width: 110, height: 30),
             ],
           ),

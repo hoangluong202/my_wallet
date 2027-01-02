@@ -1,3 +1,4 @@
+import 'package:my_wallet/features/wallets/presentation/form/transfer_money_viewmodel.dart';
 import 'package:drift/native.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:flutter/material.dart';
@@ -35,6 +36,31 @@ void main() {
     updatedAt: now,
   );
 
+  test(
+    'transfer validates empty input and reports a failed write before retry',
+    () async {
+      await repository.createWallet(wallet('source'));
+      await repository.createWallet(wallet('target'));
+      final vm = TransferMoneyViewModel(walletRepo: repository);
+      addTearDown(vm.dispose);
+      await vm.loadAvailableWallets('source');
+      vm.validateAmount('');
+      expect(vm.isFormValid, isFalse);
+      vm.amountController.text = '1.000';
+      vm.validateAmount(vm.amountController.text);
+      expect(vm.amount, 1000);
+      await repository.archiveWallet('target');
+      await vm.transferMoney(sourceWalletId: 'source');
+      expect(vm.isSuccess, isFalse);
+      expect(vm.transferError, isNotNull);
+      expect((await repository.getWalletById('source'))!.balance, 0);
+      await repository.unarchiveWallet('target');
+      await vm.transferMoney(sourceWalletId: 'source');
+      expect(vm.isSuccess, isTrue);
+      expect(vm.transferError, isNull);
+      expect((await repository.getWalletById('target'))!.balance, 1000);
+    },
+  );
   test(
     'archive prevents future transfer and restore makes wallet active',
     () async {

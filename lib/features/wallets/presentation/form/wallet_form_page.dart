@@ -113,19 +113,8 @@ class _WalletFormPageState extends State<WalletFormPage> {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [color.withValues(alpha: 0.9), color.withValues(alpha: 0.65)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.2),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        color: const Color(0xfff1f4f9),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
@@ -133,11 +122,13 @@ class _WalletFormPageState extends State<WalletFormPage> {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
+              color: const Color(0xff18212f).withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+              border: Border.all(
+                color: const Color(0xff18212f).withValues(alpha: 0.24),
+              ),
             ),
-            child: Icon(_viewModel.selectedIcon, color: Colors.white, size: 25),
+            child: Icon(_viewModel.selectedIcon, color: color, size: 25),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -151,7 +142,7 @@ class _WalletFormPageState extends State<WalletFormPage> {
                     Text(
                       widget.isEditMode ? 'Wallet preview' : 'New wallet',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.75),
+                        color: const Color(0xff18212f).withValues(alpha: 0.75),
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
@@ -162,7 +153,7 @@ class _WalletFormPageState extends State<WalletFormPage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Color(0xff18212f),
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                       ),
@@ -175,13 +166,13 @@ class _WalletFormPageState extends State<WalletFormPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
+              color: const Color(0xffdce6f5),
               borderRadius: BorderRadius.circular(20),
             ),
             child: const Text(
               'VND',
               style: TextStyle(
-                color: Colors.white,
+                color: Color(0xff18212f),
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
               ),
@@ -264,6 +255,9 @@ class _WalletFormPageState extends State<WalletFormPage> {
               keyboardType: const TextInputType.numberWithOptions(signed: true),
               onChanged: _viewModel.formatBalance,
               validator: _viewModel.validateBalance,
+            ),
+            const Text(
+              'Changing the balance records an adjustment outside income and expenses.',
             ),
             const SizedBox(height: 14),
             _buildField(

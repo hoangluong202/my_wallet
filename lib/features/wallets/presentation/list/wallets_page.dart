@@ -59,32 +59,27 @@ class _WalletsPageState extends State<WalletsPage> {
                         totalBalance: totalBalance,
                       ),
                       const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Your wallets',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            '${wallets.length} total',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey.shade600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ...wallets.map(
-                        (wallet) => WalletCard(
-                          wallet: wallet,
-                          onTap: () => _onWalletTap(wallet),
+                      if (wallets.any((w) => w.isArchived))
+                        Text(
+                          'Total includes archived wallets.',
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
-                      ),
+                      for (final archived in [false, true])
+                        if (wallets.any((w) => w.isArchived == archived)) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Text(
+                              archived ? 'Archived wallets' : 'Your wallets',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          for (final wallet in wallets)
+                            if (wallet.isArchived == archived)
+                              WalletCard(
+                                wallet: wallet,
+                                onTap: () => _onWalletTap(wallet),
+                              ),
+                        ],
                     ],
                   );
                 },

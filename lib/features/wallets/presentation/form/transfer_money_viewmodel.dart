@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:my_wallet/features/wallets/data/repositories/wallet_repository.dart';
 import '../../domain/wallet.dart';
-import '../../../../core/utils/currency_formatter.dart';
 
 class TransferMoneyViewModel extends ChangeNotifier {
   final WalletRepository _walletRepo;
@@ -14,6 +13,8 @@ class TransferMoneyViewModel extends ChangeNotifier {
   List<Wallet> _availableWallets = [];
   Wallet? _targetWallet;
 
+  String? _transferError;
+  String? get transferError => _transferError;
   String? _errorTo;
   String? _errorAmount;
   bool _isLoading = false;
@@ -30,7 +31,9 @@ class TransferMoneyViewModel extends ChangeNotifier {
 
   Future<void> loadAvailableWallets(String sourceWalletId) async {
     _isLoading = true;
-    notifyListeners();
+    _errorTo = null;
+    _targetWallet = null;
+    if (!_disposed) notifyListeners();
 
     try {
       _availableWallets = (await _walletRepo.getAllWallets())
@@ -41,13 +44,11 @@ class TransferMoneyViewModel extends ChangeNotifier {
       if (_availableWallets.isNotEmpty) {
         _targetWallet = _availableWallets.first;
       }
-      notifyListeners();
     } catch (e) {
-      _errorTo = 'Failed to load wallets: $e';
-      notifyListeners();
+      _errorTo = 'Could not load wallets. Please try again.';
     } finally {
       _isLoading = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 
@@ -58,11 +59,15 @@ class TransferMoneyViewModel extends ChangeNotifier {
     } else {
       _errorTo = null;
     }
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
+  Wallet? get target => _targetWallet;
+  int get amount =>
+      int.tryParse(amountController.text.replaceAll('.', '')) ?? 0;
   void validateAmount(String value) {
-    final amount = CurrencyFormatter.parseVND(value);
+    _transferError = null;
+    final amount = int.tryParse(value.replaceAll('.', '')) ?? 0;
     if (value.isEmpty) {
       _errorAmount = 'Please enter an amount';
     } else {
@@ -72,45 +77,55 @@ class TransferMoneyViewModel extends ChangeNotifier {
         _errorAmount = null;
       }
     }
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   bool get isFormValid =>
       _errorTo == null &&
       _errorAmount == null &&
       _targetWallet != null &&
-      _targetWallet?.id != null &&
-      amountController.text.isNotEmpty &&
-      CurrencyFormatter.parseVND(amountController.text) > 0;
+      amount > 0;
 
   String? get targetWalletId => _targetWallet?.id;
 
   void onTargetWalletSelected(String walletId) {
+    _transferError = null;
     _targetWallet = _availableWallets.firstWhere((w) => w.id == walletId);
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   Future<void> transferMoney({required String sourceWalletId}) async {
-    if (!isFormValid) return;
+    if (_isLoading || !isFormValid) return;
+    _isSuccess = false;
+    _successMessage = null;
+    _transferError = null;
 
     _isLoading = true;
-    notifyListeners();
+    if (!_disposed) notifyListeners();
 
     try {
       await _walletRepo.transferMoney(
         sourceWalletId: sourceWalletId,
         targetWalletId: _targetWallet!.id,
-        amount: CurrencyFormatter.parseVND(amountController.text),
+        amount: amount,
       );
       _isSuccess = true;
       _successMessage = 'Transfer completed successfully';
     } catch (e) {
       _isSuccess = false;
       _successMessage = null;
-      _errorTo = 'Failed to transfer money: $e';
+      _transferError = 'Transfer failed. Check both wallets and try again.';
     } finally {
       _isLoading = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
+  }
+
+  bool _disposed = false;
+  @override
+  void dispose() {
+    _disposed = true;
+    amountController.dispose();
+    super.dispose();
   }
 }

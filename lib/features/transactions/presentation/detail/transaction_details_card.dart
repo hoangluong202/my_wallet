@@ -9,8 +9,6 @@ class TransactionDetailsCard extends StatelessWidget {
 
   const TransactionDetailsCard(this.transaction, {super.key});
 
-  static const double _iconSize = 64.0;
-  static const double _iconInnerSize = 54.0;
   static const double _spacing = 16.0;
   static const double _padding = 20.0;
   static const double _borderRadius = 16.0;
@@ -44,135 +42,38 @@ class TransactionDetailsCard extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(TransactionTypeStyle style) {
-    return Container(
-      padding: const EdgeInsets.all(_padding),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            style.amountColor.withValues(alpha: 0.1),
-            style.amountColor.withValues(alpha: 0.05),
-          ],
-        ),
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(_borderRadius),
-          topRight: Radius.circular(_borderRadius),
-        ),
+  Widget _buildHeader(TransactionTypeStyle style) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(_padding),
+    decoration: BoxDecoration(
+      color: style.bgColor,
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(_borderRadius),
       ),
-      child: Row(
-        children: [
-          _buildIconSection(style),
-          const SizedBox(width: _spacing),
-          Expanded(child: _buildAmountSection(style)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildIconSection(TransactionTypeStyle style) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        // Background circle
-        Container(
-          width: _iconSize,
-          height: _iconSize,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: style.amountColor.withValues(alpha: 0.15),
-          ),
-        ),
-        // Icon container
-        Container(
-          width: _iconInnerSize,
-          height: _iconInnerSize,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: style.amountColor.withValues(alpha: 0.2),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Icon(
-            transaction.category.icon,
-            color: style.amountColor,
-            size: 28,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAmountSection(TransactionTypeStyle style) {
-    return Column(
+    ),
+    child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Type Badge
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                style.amountColor,
-                style.amountColor.withValues(alpha: 0.8),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: style.amountColor.withValues(alpha: 0.3),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Text(
-            style.label,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-              letterSpacing: 0.3,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-
-        // Amount
         Text(
-          '${style.amountPrefix}${CurrencyFormatter.formatVND(transaction.amount)}',
+          style.label,
           style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
             color: style.amountColor,
-            letterSpacing: -0.5,
-            height: 1.2,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(height: 2),
-
-        // Currency
-        Text(
-          'VND',
-          style: TextStyle(
-            fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: style.amountColor.withValues(alpha: 0.7),
-            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${style.amountPrefix}${CurrencyFormatter.formatVNDWithSymbol(transaction.amount)}',
+          style: TextStyle(
+            color: style.amountColor,
+            fontWeight: FontWeight.bold,
+            fontSize: 28,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],
-    );
-  }
-
+    ),
+  );
   Widget _buildDetails() {
     return Padding(
       padding: const EdgeInsets.all(_padding),

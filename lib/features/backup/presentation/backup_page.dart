@@ -143,6 +143,7 @@ class _BackupPageState extends State<BackupPage> {
       return PopScope(
         canPop: !vm.busy,
         child: Scaffold(
+          backgroundColor: theme.colorScheme.surfaceContainerLow,
           appBar: AppBar(title: const Text('Backup & Restore')),
           body: SafeArea(
             child: ListView(
@@ -153,6 +154,7 @@ class _BackupPageState extends State<BackupPage> {
                   ListTile(
                     title: Text(vm.message!),
                     trailing: IconButton(
+                      tooltip: 'Retry',
                       onPressed: vm.load,
                       icon: const Icon(Icons.refresh),
                     ),
@@ -163,12 +165,6 @@ class _BackupPageState extends State<BackupPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Icon(
-                          Icons.folder_copy_outlined,
-                          size: 42,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(height: 12),
                         Text(
                           'Last saved backup',
                           style: theme.textTheme.titleMedium,
@@ -196,8 +192,12 @@ class _BackupPageState extends State<BackupPage> {
                           Text(
                             'Excluded revisions for deleted budgets: ${vm.current!.excludedRevisions}. Your local data is unchanged.',
                           ),
-                        const Text(
-                          'Backups are not encrypted. Anyone with the file can read your financial data. Save or share it only in a secure location.',
+                        const ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.lock_open_outlined),
+                          title: Text(
+                            'Backups are not encrypted. Anyone with the file can read your financial data. Save or share it only in a secure location.',
+                          ),
                         ),
                         const SizedBox(height: 16),
                         FilledButton.icon(

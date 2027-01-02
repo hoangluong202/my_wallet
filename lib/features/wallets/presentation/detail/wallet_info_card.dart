@@ -14,22 +14,8 @@ class WalletInfoCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            wallet.color.withValues(alpha: 0.92),
-            wallet.color.withValues(alpha: 0.68),
-          ],
-        ),
+        color: const Color(0xfff1f4f9),
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: wallet.color.withValues(alpha: 0.24),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,11 +39,13 @@ class WalletInfoCard extends StatelessWidget {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.18),
+            color: wallet.color.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+            border: Border.all(
+              color: const Color(0xff18212f).withValues(alpha: 0.24),
+            ),
           ),
-          child: Icon(wallet.icon, size: 22, color: Colors.white),
+          child: Icon(wallet.icon, size: 22, color: wallet.color),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -68,7 +56,7 @@ class WalletInfoCard extends StatelessWidget {
                 'Wallet',
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.white.withValues(alpha: 0.72),
+                  color: const Color(0xff18212f).withValues(alpha: 0.72),
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -78,7 +66,7 @@ class WalletInfoCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: Colors.white,
+                  color: const Color(0xff18212f),
                   fontWeight: FontWeight.w700,
                   height: 1.15,
                 ),
@@ -90,13 +78,13 @@ class WalletInfoCard extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.16),
+            color: const Color(0xff18212f).withValues(alpha: 0.16),
             borderRadius: BorderRadius.circular(20),
           ),
           child: const Text(
             'VND',
             style: TextStyle(
-              color: Colors.white,
+              color: Color(0xff18212f),
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
@@ -114,19 +102,17 @@ class WalletInfoCard extends StatelessWidget {
           'Current Balance',
           style: TextStyle(
             fontSize: 12,
-            color: Colors.white.withValues(alpha: 0.8),
+            color: const Color(0xff18212f).withValues(alpha: 0.8),
             fontWeight: FontWeight.w500,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           CurrencyFormatter.formatVNDWithSymbol(wallet.balance),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 27,
             fontWeight: FontWeight.bold,
-            color: Colors.white,
+            color: Color(0xff18212f),
             letterSpacing: -0.5,
           ),
         ),
@@ -135,7 +121,10 @@ class WalletInfoCard extends StatelessWidget {
   }
 
   Widget _buildDivider() {
-    return Container(height: 1, color: Colors.white.withValues(alpha: 0.2));
+    return Container(
+      height: 1,
+      color: const Color(0xff18212f).withValues(alpha: 0.2),
+    );
   }
 
   Widget _buildDetailsSection() {
@@ -164,7 +153,7 @@ class WalletInfoCard extends StatelessWidget {
       width: 1,
       height: 34,
       margin: const EdgeInsets.symmetric(horizontal: 14),
-      color: Colors.white.withValues(alpha: 0.16),
+      color: const Color(0xff18212f).withValues(alpha: 0.16),
     );
   }
 
@@ -176,7 +165,7 @@ class WalletInfoCard extends StatelessWidget {
           label,
           style: TextStyle(
             fontSize: 11,
-            color: Colors.white.withValues(alpha: 0.7),
+            color: const Color(0xff18212f).withValues(alpha: 0.7),
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -188,7 +177,7 @@ class WalletInfoCard extends StatelessWidget {
           style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: Colors.white,
+            color: Color(0xff18212f),
             height: 1.25,
           ),
         ),

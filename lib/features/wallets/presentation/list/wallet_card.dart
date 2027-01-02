@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/utils/currency_formatter.dart';
-import '../../../../core/utils/date_formatter.dart';
+
 import '../model/wallet_view_data.dart';
 
 class WalletCard extends StatelessWidget {
@@ -29,13 +29,28 @@ class WalletCard extends StatelessWidget {
               children: [
                 _buildIcon(),
                 const SizedBox(width: 11),
-                Expanded(child: _buildWalletInfo()),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 112,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: _buildBalance(),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        wallet.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        CurrencyFormatter.formatVNDWithSymbol(wallet.balance),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: wallet.balance < 0
+                              ? Theme.of(context).colorScheme.error
+                              : Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 2),
@@ -60,50 +75,6 @@ class WalletCard extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(9),
       child: Icon(wallet.icon, color: wallet.color, size: 22),
-    );
-  }
-
-  Widget _buildWalletInfo() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          wallet.name,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: Colors.black87,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          DateFormatter.formatDateTime(wallet.updatedAt),
-          style: TextStyle(
-            fontSize: 13,
-            color: Colors.grey.shade600,
-            fontWeight: FontWeight.w400,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBalance() {
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerRight,
-      child: Text(
-        CurrencyFormatter.formatVNDWithSymbol(wallet.balance),
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w800,
-          color: wallet.balance < 0 ? Colors.red : Colors.green.shade700,
-        ),
-      ),
     );
   }
 }

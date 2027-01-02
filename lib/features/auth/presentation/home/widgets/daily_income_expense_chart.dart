@@ -128,6 +128,7 @@ class _MonthlyChartState extends State<_MonthlyChart> {
     ];
     return MonthlyBars(
       months: months,
+      labels: const ['Income', 'Expenses'],
       values: [
         for (final month in months) sums[month] ?? [0, 0],
       ],

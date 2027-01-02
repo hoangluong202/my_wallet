@@ -19,6 +19,7 @@ class _Part {
 
   String categoryId;
   final TextEditingController note;
+  late bool showNote = note.text.isNotEmpty;
   final amount = TextEditingController();
   int get value => int.tryParse(amount.text.replaceAll('.', '')) ?? 0;
   set value(int n) => amount.text = n > 0 ? CurrencyFormatter.formatVND(n) : '';
@@ -209,7 +210,9 @@ class _SplitTransactionPageState extends State<SplitTransactionPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            'Allocated  ${formatted(allocated)}   ·   Remaining  ${formatted(remaining)}',
+                            remaining.isNegative
+                                ? 'Over by ${formatted(-remaining)}'
+                                : 'Allocated  ${formatted(allocated)}   ·   Remaining  ${formatted(remaining)}',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: valid
@@ -217,6 +220,11 @@ class _SplitTransactionPageState extends State<SplitTransactionPage> {
                                   : Theme.of(context).colorScheme.error,
                             ),
                           ),
+                          if (!valid && remaining == BigInt.zero)
+                            const Text(
+                              'Each part needs a category and a positive amount.',
+                              textAlign: TextAlign.center,
+                            ),
                           FilledButton(
                             onPressed: valid && !saving ? submit : null,
                             child: Text(
@@ -263,6 +271,16 @@ class _SplitTransactionPageState extends State<SplitTransactionPage> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
+                IconButton(
+                  tooltip: part.showNote ? 'Hide note' : 'Show note',
+                  onPressed: () =>
+                      setState(() => part.showNote = !part.showNote),
+                  icon: Icon(
+                    part.note.text.isEmpty
+                        ? Icons.note_add_outlined
+                        : Icons.notes_rounded,
+                  ),
+                ),
                 if (parts.length > 2)
                   IconButton(
                     tooltip: 'Remove part',
@@ -293,10 +311,13 @@ class _SplitTransactionPageState extends State<SplitTransactionPage> {
               ),
               onChanged: (_) => setState(() => rebalance(part)),
             ),
-            TextField(
-              controller: part.note,
-              decoration: const InputDecoration(labelText: 'Note'),
-            ),
+            if (part.showNote)
+              TextField(
+                controller: part.note,
+                minLines: 1,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Note'),
+              ),
           ],
         ),
       ),

@@ -38,6 +38,57 @@ class _BudgetPageState extends State<BudgetPage> {
     );
   }
 
+  Widget _copyAction(bool empty) {
+    final target = _selectedMonth;
+    final previous = DateTime(target.year, target.month - 1);
+    void open() => Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => MonthlyPlanPage(target: target)),
+    );
+    final label = 'Copy from ${DateFormat.yMMMM().format(previous)}';
+    if (!empty) {
+      return Padding(
+        padding: const EdgeInsets.only(left: 16, right: 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Categories',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Budget options',
+              onSelected: (_) => open(),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'copy', child: Text(label)),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+    return LiveData<List<BudgetViewData>>(
+      key: ValueKey(previous),
+      label: 'previous budgets',
+      load: () => _viewModel.watchBudgetDefinitions(previous),
+      builder: (context, source) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: source.isEmpty
+            ? TextButton.icon(
+                onPressed: open,
+                icon: const Icon(Icons.copy_rounded),
+                label: const Text('Copy from another month'),
+              )
+            : FilledButton.icon(
+                onPressed: open,
+                icon: const Icon(Icons.copy_rounded),
+                label: Text(label),
+              ),
+      ),
+    );
+  }
+
   void _prevMonth() => setState(() {
     _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month - 1);
   });
@@ -61,7 +112,7 @@ class _BudgetPageState extends State<BudgetPage> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: colorScheme.surfaceContainerLowest,
+      backgroundColor: colorScheme.surfaceContainerLow,
       body: Column(
         children: [
           // Header
@@ -81,30 +132,11 @@ class _BudgetPageState extends State<BudgetPage> {
               load: () => _viewModel.watchAllBudgets(_selectedMonth),
               builder: (context, budgets) {
                 return ListView(
-                  padding: EdgeInsets.zero,
+                  padding: const EdgeInsets.only(bottom: 88),
                   children: [
                     // ── Monthly summary card ──────────────────────────────
                     MonthlySummaryCard(budgets: budgets),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
-                      ),
-                      child: FilledButton.tonalIcon(
-                        icon: const Icon(Icons.copy_rounded),
-                        label: Text(
-                          'Copy from ${DateFormat.yMMMM().format(DateTime(_selectedMonth.year, _selectedMonth.month - 1))}',
-                        ),
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                MonthlyPlanPage(target: _selectedMonth),
-                          ),
-                        ),
-                      ),
-                    ),
-
+                    _copyAction(budgets.isEmpty),
                     // ── Budget list ───────────────────────────────────────
                     if (budgets.isEmpty)
                       ListFeedback(
@@ -120,7 +152,12 @@ class _BudgetPageState extends State<BudgetPage> {
                       ...List.generate(budgets.length, (i) {
                         final budget = budgets[i];
                         return Padding(
-                          padding: EdgeInsets.fromLTRB(8, i == 0 ? 8 : 0, 8, 8),
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            i == 0 ? 8 : 0,
+                            16,
+                            8,
+                          ),
                           child: BudgetCard(
                             budget: budget,
                             onTap: () => Navigator.push(

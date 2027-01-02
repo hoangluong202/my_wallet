@@ -189,7 +189,8 @@ class _MonthlyPlanPageState extends State<MonthlyPlanPage> {
                           Text(
                             '${draft.unavailable} unavailable categories skipped',
                           ),
-                        Row(
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
                           children: [
                             if (draft.eligible.isNotEmpty)
                               TextButton(
@@ -208,7 +209,7 @@ class _MonthlyPlanPageState extends State<MonthlyPlanPage> {
                                       : 'Select all',
                                 ),
                               ),
-                            const Spacer(),
+
                             if (draft.available.isNotEmpty)
                               TextButton.icon(
                                 onPressed: () => add(draft),
@@ -217,7 +218,16 @@ class _MonthlyPlanPageState extends State<MonthlyPlanPage> {
                               ),
                           ],
                         ),
-                        for (final line in draft.lines) lineCard(draft, line),
+                        for (final line in draft.eligible)
+                          lineCard(draft, line),
+                        if (draft.lines.any((l) => l.blocked != null))
+                          ExpansionTile(
+                            title: const Text('Skipped categories'),
+                            children: [
+                              for (final line in draft.lines)
+                                if (line.blocked != null) lineCard(draft, line),
+                            ],
+                          ),
                       ],
                     ),
                   ),

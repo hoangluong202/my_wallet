@@ -215,6 +215,7 @@ class _CategoryMonthlyChartState extends State<CategoryMonthlyChart> {
               MonthlyBars(
                 key: ValueKey((settings.length, settings.end, ids.join(','))),
                 months: data.months,
+                labels: ids.map(data.label).toList(),
                 colors: colors,
                 values: [
                   for (int i = 0; i < data.months.length; i++)

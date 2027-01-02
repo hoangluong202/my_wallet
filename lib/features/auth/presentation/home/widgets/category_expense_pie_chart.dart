@@ -1,3 +1,4 @@
+import '../../../../../core/utils/currency_formatter.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -14,8 +15,12 @@ class CategoryExpensePieChart extends StatelessWidget {
     required this.transactionsViewModel,
     required this.selectedMonth,
     required this.onMonthChanged,
+    this.compact = false,
+    this.onToggle,
   });
 
+  final bool compact;
+  final VoidCallback? onToggle;
   final TransactionsViewModel transactionsViewModel;
   final DateTime selectedMonth;
   final ValueChanged<DateTime> onMonthChanged;
@@ -97,97 +102,85 @@ class CategoryExpensePieChart extends StatelessWidget {
               children: [
                 _buildHeader(context),
                 const SizedBox(height: 20),
-                Center(
-                  child: SizedBox(
-                    height: 200,
-                    width: 200,
-                    child: PieChart(
-                      PieChartData(
-                        sectionsSpace: 3,
-                        centerSpaceRadius: 60,
-                        sections: categoriesWithColors.map((category) {
-                          final amount = category['amount'] as int;
-                          final percentage = (amount / total * 100)
-                              .toStringAsFixed(0);
-                          return PieChartSectionData(
-                            value: amount.toDouble(),
-                            title: '$percentage%',
-                            color: category['color'] as Color,
-                            radius: 50,
-                            titleStyle: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ...List.generate(categoriesWithColors.length, (index) {
-                  final category = categoriesWithColors[index];
-                  final amount = category['amount'] as int;
-                  final percentage = amount / total * 100;
-                  return Padding(
-                    padding: EdgeInsets.only(
-                      bottom: index == categoriesWithColors.length - 1 ? 0 : 8,
-                    ),
-                    child: CategoryExpenseListItem(
-                      rank: index + 1,
-                      name: category['name'] as String,
-                      amountLabel: _formatVND(amount),
-                      percentage: percentage,
-                      color: category['color'] as Color,
-                      onTap: () => _openCategoryTransactions(
-                        context,
-                        category['name'] as String,
-                        category['color'] as Color,
-                      ),
-                    ),
-                  );
-                }),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.red.shade200, width: 1),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.receipt_long,
-                            size: 20,
-                            color: Colors.red.shade700,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Total Expense',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.red.shade700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        _formatVND(total),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red.shade700,
+                if (!compact)
+                  Center(
+                    child: SizedBox(
+                      height: 200,
+                      width: 200,
+                      child: PieChart(
+                        PieChartData(
+                          sectionsSpace: 3,
+                          centerSpaceRadius: 60,
+                          sections: categoriesWithColors.map((category) {
+                            final amount = category['amount'] as int;
+                            final percentage = (amount / total * 100)
+                                .toStringAsFixed(0);
+                            return PieChartSectionData(
+                              value: amount.toDouble(),
+                              title: amount / total < .08 ? '' : '$percentage%',
+                              color: category['color'] as Color,
+                              radius: 40,
+                              titleStyle: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            );
+                          }).toList(),
                         ),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                ...List.generate(
+                  compact && categories.length > 3
+                      ? 3
+                      : categoriesWithColors.length,
+                  (index) {
+                    final category = categoriesWithColors[index];
+                    final amount = category['amount'] as int;
+                    final percentage = amount / total * 100;
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        bottom: index == categoriesWithColors.length - 1
+                            ? 0
+                            : 8,
+                      ),
+                      child: CategoryExpenseListItem(
+                        rank: index + 1,
+                        name: category['name'] as String,
+                        amountLabel: CurrencyFormatter.formatVNDWithSymbol(
+                          amount,
+                        ),
+                        percentage: percentage,
+                        color: category['color'] as Color,
+                        onTap: () => _openCategoryTransactions(
+                          context,
+                          category['name'] as String,
+                          category['color'] as Color,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                if (onToggle != null)
+                  TextButton.icon(
+                    onPressed: onToggle,
+                    icon: Icon(compact ? Icons.donut_large : Icons.expand_less),
+                    label: Text(compact ? 'See all categories' : 'Show less'),
+                  ),
+                if (!compact)
+                  Wrap(
+                    spacing: 12,
+                    children: [
+                      const Text('Total expense'),
+                      Text(
+                        CurrencyFormatter.formatVNDWithSymbol(total),
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ],
                   ),
-                ),
               ],
             );
           },
@@ -197,20 +190,16 @@ class CategoryExpensePieChart extends StatelessWidget {
   }
 
   Widget _buildHeader(BuildContext context) {
-    return Row(
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
       children: [
-        Expanded(
-          child: Text(
-            'Expense by Category',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
-          ),
+        Text(
+          compact ? 'Top categories' : 'Expense by Category',
+          style: Theme.of(context).textTheme.titleMedium,
         ),
-        const SizedBox(width: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
           decoration: BoxDecoration(
@@ -221,6 +210,7 @@ class CategoryExpensePieChart extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
+                tooltip: 'Previous month',
                 onPressed: () => onMonthChanged(
                   DateTime(selectedMonth.year, selectedMonth.month - 1),
                 ),
@@ -230,31 +220,33 @@ class CategoryExpensePieChart extends StatelessWidget {
                   color: Colors.grey.shade700,
                 ),
                 padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints.tightFor(
-                  width: 28,
-                  height: 28,
+                  width: 48,
+                  height: 48,
                 ),
               ),
-              InkWell(
-                onTap: () => _pickMonth(context),
-                borderRadius: BorderRadius.circular(12),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 6,
-                  ),
-                  child: Text(
-                    '${_getMonthName(selectedMonth.month)} ${selectedMonth.year}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.grey.shade700,
+              Flexible(
+                child: InkWell(
+                  onTap: () => _pickMonth(context),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 15,
+                    ),
+                    child: Text(
+                      '${_getMonthName(selectedMonth.month)} ${selectedMonth.year}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey.shade700,
+                      ),
                     ),
                   ),
                 ),
               ),
               IconButton(
+                tooltip: 'Next month',
                 onPressed: () => onMonthChanged(
                   DateTime(selectedMonth.year, selectedMonth.month + 1),
                 ),
@@ -264,10 +256,9 @@ class CategoryExpensePieChart extends StatelessWidget {
                   color: Colors.grey.shade700,
                 ),
                 padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints.tightFor(
-                  width: 28,
-                  height: 28,
+                  width: 48,
+                  height: 48,
                 ),
               ),
             ],
@@ -330,13 +321,5 @@ class CategoryExpensePieChart extends StatelessWidget {
       'Dec',
     ];
     return months[month - 1];
-  }
-
-  String _formatVND(int amount) {
-    final formatted = amount.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (match) => '.',
-    );
-    return '$formatted đ';
   }
 }

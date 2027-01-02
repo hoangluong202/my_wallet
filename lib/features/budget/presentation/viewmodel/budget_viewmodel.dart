@@ -55,9 +55,9 @@ class BudgetViewModel extends ChangeNotifier {
   ///
   /// Unlike [watchAllBudgets], this does not query transactions to calculate
   /// spending for every budget.
-  Stream<List<BudgetViewData>> watchBudgetDefinitions() {
+  Stream<List<BudgetViewData>> watchBudgetDefinitions([DateTime? month]) {
     return _budgetRepository
-        .watchBudgetsForMonth(DateTime.now())
+        .watchBudgetsForMonth(month ?? DateTime.now())
         .map((budgets) => budgets.map(BudgetViewData.fromDomain).toList());
   }
 

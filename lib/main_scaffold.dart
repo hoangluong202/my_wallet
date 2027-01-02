@@ -24,7 +24,19 @@ class _MainScaffoldState extends State<MainScaffold> {
   @override
   void initState() {
     super.initState();
-    _pages = [const HomePage(), null, null, null];
+    _pages = [
+      HomePage(
+        onBudget: () {
+          setState(() {
+            _pages[2] = BudgetPage(key: UniqueKey());
+            _selectedIndex = 2;
+          });
+        },
+      ),
+      null,
+      null,
+      null,
+    ];
   }
 
   void _onTabSelected(int index) {

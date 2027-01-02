@@ -117,10 +117,16 @@ class _ObligationCard extends StatelessWidget {
                     : '$message. This record is read-only.',
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-            ] else
+            ] else ...[
+              Text(
+                borrowed ? 'To repay' : 'To collect',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
               Text(
                 'Remaining: ${CurrencyFormatter.formatVND(obligation.remaining)}',
+                style: Theme.of(context).textTheme.titleLarge,
               ),
+            ],
             Text(
               'Principal: ${CurrencyFormatter.formatVND(obligation.principal)}',
             ),

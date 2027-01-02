@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/header/detail_header.dart';
+
 import '../../../../core/widgets/dialogs/confirm_dialog.dart';
 import '../../../../core/widgets/notification_widget.dart';
 import '../form/edit_transaction_page.dart';
@@ -45,36 +45,71 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
             final transaction = snapshot.data!;
             return Column(
               children: [
-                DetailHeader(
-                  title: 'Transaction Details',
-                  onBack: () => Navigator.pop(context, false),
-                  onEdit: () => _onEdit(context, transaction),
-                  onDelete: () => _onDelete(context, transaction),
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Back',
+                      icon: const Icon(Icons.arrow_back),
+                      onPressed: () => Navigator.pop(context, false),
+                    ),
+                    Expanded(
+                      child: Text(
+                        'Transaction Details',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'More actions',
+                      onSelected: (_) => _onDelete(context, transaction),
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
                 Expanded(child: TransactionDetailsCard(transaction)),
-                if (transaction.amount >= 2 &&
-                    !transaction.wallet.isArchived &&
-                    (transaction.category.type == CategoryType.expense ||
-                        transaction.category.type == CategoryType.income))
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.call_split_rounded),
-                      label: const Text('Split transaction'),
-                      onPressed: () async {
-                        final saved = await Navigator.push<bool>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                SplitTransactionPage(original: transaction),
+                SafeArea(
+                  top: false,
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => _onEdit(context, transaction),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Edit'),
+                      ),
+                      if (transaction.amount >= 2 &&
+                          !transaction.wallet.isArchived &&
+                          (transaction.category.type == CategoryType.expense ||
+                              transaction.category.type == CategoryType.income))
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.call_split_rounded),
+                            label: const Text('Split transaction'),
+                            onPressed: () async {
+                              final saved = await Navigator.push<bool>(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => SplitTransactionPage(
+                                    original: transaction,
+                                  ),
+                                ),
+                              );
+                              if (saved == true && context.mounted) {
+                                Navigator.pop(context, true);
+                              }
+                            },
                           ),
-                        );
-                        if (saved == true && context.mounted) {
-                          Navigator.pop(context, true);
-                        }
-                      },
-                    ),
+                        ),
+                    ],
                   ),
+                ),
               ],
             );
           },

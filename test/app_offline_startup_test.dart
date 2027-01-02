@@ -60,4 +60,59 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     },
   );
+
+  testWidgets('trends load on demand and reopen with the chosen tab', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    Future<void> tap(String title) async {
+      final target = find.text(title);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Overview', skipOffstage: false), findsNothing);
+    await tap('Monthly trends');
+    await tap('By category');
+    await tap('Monthly trends');
+    await tap('Monthly trends');
+    expect(find.text('Spending by Category'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+  for (final size in [
+    const Size(320, 640),
+    const Size(390, 844),
+    const Size(412, 915),
+  ]) {
+    testWidgets('Home, Budget and Manage adapt to text scaling at $size', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final scale in [1.0, 1.3, 2.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await tester.pumpWidget(const MyApp());
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Plan budget'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Plan budget'));
+        await tester.pumpAndSettle();
+        expect(find.text('Budget period'), findsOneWidget);
+        await tester.tap(find.text('Manage'));
+        await tester.pumpAndSettle();
+        expect(find.text('Wallets'), findsOneWidget);
+        await tester.tap(find.text('Home'));
+        await tester.pumpAndSettle();
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 }

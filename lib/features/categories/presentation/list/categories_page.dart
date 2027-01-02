@@ -171,7 +171,7 @@ class _CategoriesPageState extends State<CategoriesPage>
           title: 'Delete Category?',
           content:
               'Are you sure you want to delete "${category.name}"?\n\n'
-              'This action cannot be undone.',
+              'Any budgets for this category will also be deleted. This action cannot be undone.',
           confirmText: 'Delete',
           cancelText: 'Cancel',
           isDangerous: true,
@@ -240,7 +240,7 @@ class _CategoriesPageState extends State<CategoriesPage>
                       Text(
                         '"${category.name}" has $transactionCount '
                         'transaction${transactionCount > 1 ? 's' : ''}. '
-                        'Choose a category to move them to.',
+                        'Choose a category to move them to. Any budgets for the original category will be deleted.',
                       ),
                       const SizedBox(height: 16),
                       if (options.isEmpty)
@@ -249,6 +249,7 @@ class _CategoriesPageState extends State<CategoriesPage>
                         )
                       else
                         DropdownButtonFormField<String>(
+                          isExpanded: true,
                           initialValue: selectedCategoryId,
                           decoration: const InputDecoration(
                             labelText: 'Destination category',
@@ -258,7 +259,12 @@ class _CategoriesPageState extends State<CategoriesPage>
                               .map(
                                 (item) => DropdownMenuItem(
                                   value: item.id,
-                                  child: Text(item.name),
+                                  child: Text(
+                                    item.parentCategoryId == null
+                                        ? item.name
+                                        : '${(snapshot.data ?? []).where((c) => c.id == item.parentCategoryId).firstOrNull?.name ?? "Other"} › ${item.name}',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               )
                               .toList(),
