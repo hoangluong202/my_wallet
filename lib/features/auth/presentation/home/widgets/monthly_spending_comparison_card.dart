@@ -23,10 +23,14 @@ class MonthlySpendingComparisonCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xffedf4ff), Colors.white],
+          ),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: Colors.grey.shade200),
         ),
         child: LiveData<List<TransactionViewData>>(
@@ -79,10 +83,27 @@ class MonthlySpendingComparisonCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('Spent this month · Through today'),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          'Spent this month',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          'Through today',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       _formatVND(comparison.current),
-                      style: Theme.of(context).textTheme.headlineMedium,
+                      style: AppTheme.amount.copyWith(
+                        fontSize: 32,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     ),
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
@@ -93,11 +114,21 @@ class MonthlySpendingComparisonCard extends StatelessWidget {
                           _formatDifference(difference),
                           style: TextStyle(color: comparisonColor),
                         ),
-                        const Text('vs same period last month'),
+                        Text(
+                          'vs same period last month',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       ],
                     ),
                     if (hasBudget) ...[
                       const SizedBox(height: 12),
+                      const Divider(),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Budget · ${_formatVND(monthlyBudget)}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 10),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(3),
                         child: LinearProgressIndicator(
@@ -110,7 +141,7 @@ class MonthlySpendingComparisonCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text('Budget · ${_formatVND(monthlyBudget)}'),
+
                       Wrap(
                         alignment: WrapAlignment.spaceBetween,
                         spacing: 12,

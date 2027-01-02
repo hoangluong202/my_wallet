@@ -72,6 +72,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
     final now = DateTime.now();
     final current = DateTime(now.year, now.month);
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       body: LiveData<List<DateTime>>(
         key: ValueKey(current),
         label: 'transactions',
@@ -100,53 +101,82 @@ class _TransactionsPageState extends State<TransactionsPage> {
             initialIndex: selected < 0 ? pastMonths.length : selected,
             child: Column(
               children: [
-                Row(
-                  children: [
-                    if (filter.useTabs)
-                      Expanded(
-                        child: TabBar(
-                          isScrollable: true,
-                          tabAlignment: TabAlignment.start,
-                          labelPadding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                          ),
-                          onTap: (i) => selectedMonth = periods[i],
-                          tabs: tabTitles
-                              .map((title) => Tab(text: title))
-                              .toList(),
-                        ),
-                      ),
-                    if (!filter.useTabs)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 16),
-                          child: Text(filter.period),
-                        ),
-                      ),
-                    TextButton(
-                      onPressed: openFilters,
-                      child: const Text('Filters'),
-                    ),
-                  ],
-                ),
-                if (filter.active)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16),
+                Material(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
                     child: Row(
                       children: [
                         Expanded(
                           child: Text(
-                            filter.criteria.isEmpty
-                                ? 'Filtered by date'
-                                : filter.criteria,
+                            filter.useTabs ? 'Activity' : filter.period,
+                            style: Theme.of(context).textTheme.titleLarge,
                           ),
                         ),
-                        IconButton(
-                          onPressed: clearFilters,
-                          tooltip: 'Clear filters',
-                          icon: const Icon(Icons.close),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            backgroundColor: const Color(0xffedf3ff),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          onPressed: openFilters,
+                          icon: const Icon(Icons.tune_rounded, size: 18),
+                          label: const Text('Filters'),
                         ),
                       ],
+                    ),
+                  ),
+                ),
+                if (filter.useTabs)
+                  Material(
+                    color: Colors.white,
+                    child: TabBar(
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 16),
+                      onTap: (i) => selectedMonth = periods[i],
+                      tabs: tabTitles.map((title) => Tab(text: title)).toList(),
+                    ),
+                  ),
+                if (filter.active)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Material(
+                      color: const Color(0xffe6efff),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: openFilters,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                child: Text(
+                                  filter.criteria.isEmpty
+                                      ? 'Filtered by date'
+                                      : filter.criteria,
+                                  style: const TextStyle(
+                                    color: Color(0xff214d94),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: clearFilters,
+                            tooltip: 'Clear filters',
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 19,
+                              color: Color(0xff214d94),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 Expanded(

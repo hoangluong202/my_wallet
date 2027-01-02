@@ -130,10 +130,9 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     return TransactionFormLayout(
       formKey: _formKey,
       submit: _buildSubmitButton(),
+      typeSelector: _buildCategoryTypeSelector(),
+      amount: _buildAmountSection(),
       children: [
-        _buildCategoryTypeSelector(),
-        _buildAmountSection(),
-        const Divider(),
         _buildCategorySection(),
         const Divider(),
         _buildWalletSection(),

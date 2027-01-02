@@ -16,11 +16,14 @@ class AmountSection extends StatelessWidget {
       autovalidateMode: AutovalidateMode.onUserInteraction,
       keyboardType: TextInputType.number,
       inputFormatters: [ThousandSeparatorInputFormatter()],
-      style: AppTheme.amount,
+      style: AppTheme.amount.copyWith(
+        color: Theme.of(context).colorScheme.primary,
+        fontSize: 32,
+      ),
       textAlign: TextAlign.end,
       decoration: InputDecoration(
         hintText: '0',
-        hintStyle: TextStyle(fontSize: 24, color: Colors.grey.shade300),
+        hintStyle: TextStyle(fontSize: 24, color: Colors.blueGrey.shade300),
         suffixText: ' ₫',
         suffixStyle: TextStyle(
           fontSize: 24,

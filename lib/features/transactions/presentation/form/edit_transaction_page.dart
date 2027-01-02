@@ -95,10 +95,11 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
     return TransactionFormLayout(
       formKey: _formKey,
       submit: _buildSubmitButton(),
+      typeSelector: _buildCategoryTypeSelector(
+        widget.transaction.category.type,
+      ),
+      amount: _buildAmountSection(),
       children: [
-        _buildCategoryTypeSelector(widget.transaction.category.type),
-        _buildAmountSection(),
-        const Divider(),
         _buildCategorySection(),
         const Divider(),
         _buildWalletSection(),

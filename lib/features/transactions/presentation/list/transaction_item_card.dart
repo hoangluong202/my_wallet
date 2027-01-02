@@ -32,6 +32,7 @@ class TransactionItemCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(transaction.category.name, style: theme.textTheme.titleMedium),
+        const SizedBox(height: 3),
         Text(
           '${transaction.wallet.name} · $time',
           style: theme.textTheme.bodySmall,
@@ -45,26 +46,40 @@ class TransactionItemCard extends StatelessWidget {
           ),
       ],
     );
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+    final tint = transaction.category.color;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: theme.colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: .65),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             child: Row(
               children: [
-                Icon(
-                  transaction.category.icon,
-                  size: 20,
-                  color: style.amountColor,
-                  semanticLabel: style.label,
+                CircleAvatar(
+                  radius: 21,
+                  backgroundColor: tint.withValues(alpha: .12),
+                  child: Icon(
+                    transaction.category.icon,
+                    color: tint,
+                    size: 23,
+                    semanticLabel: style.label,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, box) {
                       if (box.maxWidth <
-                          300 * MediaQuery.textScalerOf(context).scale(1)) {
+                          235 * MediaQuery.textScalerOf(context).scale(1)) {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -94,8 +109,7 @@ class TransactionItemCard extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(),
-        ],
+        ),
       ),
     );
   }
