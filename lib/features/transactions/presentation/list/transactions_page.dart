@@ -3,6 +3,7 @@ import '../../../../core/widgets/list_feedback.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/di/injector.dart';
 import 'transactions_tab_content.dart';
+import 'recent_wallets.dart';
 import 'transaction_filter_sheet.dart';
 import '../model/transaction_filter.dart';
 import '../model/transaction_view_data.dart';
@@ -126,6 +127,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                     ),
                   ),
                 ),
+                const RecentWallets(),
                 if (filter.useTabs)
                   Material(
                     color: Colors.white,

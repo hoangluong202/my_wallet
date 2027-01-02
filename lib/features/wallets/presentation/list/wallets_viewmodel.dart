@@ -19,6 +19,17 @@ class WalletsViewModel extends ChangeNotifier {
             wallets.map((wallet) => WalletViewData.fromDomain(wallet)).toList(),
       );
 
+  Stream<List<WalletViewData>> get recentWallets => walletsStream.map((rows) {
+    final active = rows.where((wallet) => !wallet.isArchived).toList()
+      ..sort((a, b) {
+        final updated = b.updatedAt.compareTo(a.updatedAt);
+        if (updated != 0) return updated;
+        final created = b.createdAt.compareTo(a.createdAt);
+        return created != 0 ? created : a.id.compareTo(b.id);
+      });
+    return active.take(2).toList();
+  });
+
   Future<List<WalletViewData>> get loadWallets async {
     final wallets = await _repository.getAllWallets();
     return wallets.map((wallet) => WalletViewData.fromDomain(wallet)).toList();

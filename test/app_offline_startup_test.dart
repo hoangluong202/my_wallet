@@ -2,6 +2,8 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_wallet/app.dart';
+import 'package:my_wallet/core/utils/currency_formatter.dart';
+import 'package:my_wallet/features/wallets/presentation/list/wallets_page.dart';
 import 'package:my_wallet/core/di/injector.dart';
 import 'package:my_wallet/database/app_database.dart';
 
@@ -17,6 +19,49 @@ void main() {
   tearDown(() async {
     await getIt.reset();
     await database.close();
+  });
+
+  testWidgets('Activity refreshes two current balances and opens Wallets', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final dao = database.walletDao;
+    for (final name in ['Cash', 'Bank', 'Savings', 'Archived']) {
+      final date = DateTime(2020, 1, name.length);
+      await dao.insertWallet(
+        WalletData(
+          id: name,
+          name: name,
+          balance: 100,
+          iconCode: 1,
+          isArchived: name == 'Archived',
+          createdAt: date,
+          updatedAt: date,
+        ).toCompanion(false),
+      );
+    }
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Transactions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Savings'), findsOneWidget);
+    expect(find.text('Bank'), findsOneWidget);
+    expect(find.text('Cash'), findsNothing);
+    expect(find.text('Archived'), findsNothing);
+    await dao.updateBalance('Cash', 123456789);
+    await tester.pumpAndSettle();
+    expect(find.text('Bank'), findsNothing);
+    expect(find.text('Savings'), findsOneWidget);
+    expect(
+      find.text(CurrencyFormatter.formatVNDWithSymbol(123456789)),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cash'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WalletsPage), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('app opens the local main shell without Firebase or sign-in', (
