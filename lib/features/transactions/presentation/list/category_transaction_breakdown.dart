@@ -88,10 +88,18 @@ class _Group extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
-                Text(CurrencyFormatter.formatVNDWithSymbol(total)),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    CurrencyFormatter.formatVNDWithSymbol(total),
+                    textAlign: TextAlign.end,
+                  ),
+                ),
               ],
             ),
           ),

@@ -157,6 +157,8 @@ class _TransactionsPageState extends State<TransactionsPage> {
                                   filter.criteria.isEmpty
                                       ? 'Filtered by date'
                                       : filter.criteria,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: Color(0xff214d94),
                                     fontSize: 14,

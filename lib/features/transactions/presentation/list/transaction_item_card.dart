@@ -26,27 +26,22 @@ class TransactionItemCard extends StatelessWidget {
         : "$wallet · ${DateFormat('HH:mm').format(date)}";
     final note = transaction.note?.trim() ?? '';
     final theme = Theme.of(context);
-    final amount = Text(
-      '${style.amountPrefix}${CurrencyFormatter.formatVNDWithSymbol(transaction.amount)}',
-      style: theme.textTheme.titleMedium?.copyWith(
-        color: style.amountColor,
-        fontFeatures: AppTheme.digits,
-      ),
+    final amountLabel =
+        '${style.amountPrefix}${CurrencyFormatter.formatVNDWithSymbol(transaction.amount)}';
+    final amountStyle = theme.textTheme.titleMedium?.copyWith(
+      color: style.amountColor,
+      fontFeatures: AppTheme.digits,
     );
-    final info = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(transaction.category.name, style: theme.textTheme.titleMedium),
-        const SizedBox(height: 3),
-        Text(subtitle, style: theme.textTheme.bodySmall),
-        if (note.isNotEmpty)
-          Text(
-            note,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall,
-          ),
-      ],
+    final amount = Text(
+      amountLabel,
+      textAlign: TextAlign.end,
+      style: amountStyle,
+    );
+    final title = Text(
+      transaction.category.name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.titleMedium,
     );
     final tint = transaction.category.color;
     return Padding(
@@ -65,6 +60,7 @@ class TransactionItemCard extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 CircleAvatar(
                   radius: 21,
@@ -80,29 +76,52 @@ class TransactionItemCard extends StatelessWidget {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, box) {
-                      if (box.maxWidth <
-                          235 * MediaQuery.textScalerOf(context).scale(1)) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            info,
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: amount,
-                            ),
-                          ],
-                        );
-                      }
-                      return Row(
+                      final scaler = MediaQuery.textScalerOf(context);
+                      final width = TextPainter.computeWidth(
+                        text: TextSpan(
+                          text: amountLabel,
+                          style: DefaultTextStyle.of(
+                            context,
+                          ).style.merge(amountStyle),
+                        ),
+                        textDirection: Directionality.of(context),
+                        textScaler: scaler,
+                      );
+                      // Keep space for the category even when the amount is large.
+                      final stacked =
+                          width.ceil() + 8 + scaler.scale(88) > box.maxWidth;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(child: info),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: amount,
+                          if (stacked)
+                            title
+                          else
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: title),
+                                const SizedBox(width: 8),
+                                amount,
+                              ],
                             ),
+                          const SizedBox(height: 3),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall,
                           ),
+                          if (stacked) amount,
+                          if (note.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                note,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
                         ],
                       );
                     },

@@ -198,28 +198,31 @@ class _HierarchicalCategoryPickerState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (widget.leading == null)
-            _CategorySelectorButton(
-              category: selectedCategory,
-              emptyLabel: widget.emptySelectionLabel,
-              isOpen: _isOpen,
-              onTap: _toggleOpen,
-            )
-          else
-            Row(
-              children: [
-                widget.leading!,
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _CategorySelectorButton(
-                    category: selectedCategory,
-                    emptyLabel: widget.emptySelectionLabel,
-                    isOpen: _isOpen,
-                    onTap: _toggleOpen,
-                  ),
-                ),
-              ],
-            ),
+          LayoutBuilder(
+            builder: (context, box) {
+              final trigger = _CategorySelectorButton(
+                category: selectedCategory,
+                emptyLabel: widget.emptySelectionLabel,
+                isOpen: _isOpen,
+                onTap: _toggleOpen,
+              );
+              final leading = widget.leading;
+              if (leading == null) return trigger;
+              if (box.maxWidth < MediaQuery.textScalerOf(context).scale(270)) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [leading, const SizedBox(height: 8), trigger],
+                );
+              }
+              return Row(
+                children: [
+                  leading,
+                  const SizedBox(width: 12),
+                  Expanded(child: trigger),
+                ],
+              );
+            },
+          ),
           AnimatedSize(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOut,
@@ -353,12 +356,24 @@ class _CategoryButton extends StatelessWidget {
             children: [
               Icon(category.icon, size: 17, color: category.color),
               const SizedBox(width: 6),
-              Text(
-                category.name,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: highlighted ? FontWeight.w700 : FontWeight.w500,
-                  color: highlighted ? category.color : Colors.grey.shade800,
+              Flexible(
+                child: Tooltip(
+                  message: category.name,
+                  excludeFromSemantics: true,
+                  child: Text(
+                    category.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: highlighted
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: highlighted
+                          ? category.color
+                          : Colors.grey.shade800,
+                    ),
+                  ),
                 ),
               ),
               if (hasChildren) ...[
@@ -419,12 +434,20 @@ class _ClearCategoryButton extends StatelessWidget {
                 color: colors.primary,
               ),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? colors.primary : Colors.grey.shade800,
+              Flexible(
+                child: Tooltip(
+                  message: label,
+                  excludeFromSemantics: true,
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? colors.primary : Colors.grey.shade800,
+                    ),
+                  ),
                 ),
               ),
               if (selected) ...[

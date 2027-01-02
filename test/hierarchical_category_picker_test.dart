@@ -53,4 +53,49 @@ void main() {
 
     expect(find.text('Child'), findsNothing);
   });
+
+  testWidgets(
+    'long parent and child names stay selectable at double text size',
+    (tester) async {
+      final now = DateTime(2026);
+      CategoryViewData option(String id, String? parent) => CategoryViewData(
+        id: id,
+        name: id * 60,
+        type: CategoryType.expense,
+        icon: Icons.category,
+        color: Colors.blue,
+        parentCategoryId: parent,
+        createdAt: now,
+        updatedAt: now,
+      );
+      String? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+              child: SizedBox(
+                width: 256,
+                child: HierarchicalCategoryPicker(
+                  categories: [
+                    option('parent', null),
+                    option('child', 'parent'),
+                  ],
+                  selectedCategoryId: null,
+                  showTrigger: false,
+                  onSelected: (item) => selected = item.id,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('parent' * 60));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('child' * 60));
+      await tester.pumpAndSettle();
+      expect(selected, 'child');
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

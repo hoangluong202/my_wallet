@@ -118,7 +118,10 @@ class TransactionDetailsCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [style.amountColor, style.amountColor.withValues(alpha: 0.8)],
+              colors: [
+                style.amountColor,
+                style.amountColor.withValues(alpha: 0.8),
+              ],
             ),
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
@@ -179,6 +182,7 @@ class TransactionDetailsCard extends StatelessWidget {
             icon: Icons.category_outlined,
             label: 'Category',
             value: transaction.category.name,
+            isMultiline: true,
             iconColor: Colors.purple,
           ),
           const Divider(height: 24),

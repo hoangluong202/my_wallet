@@ -14,17 +14,19 @@ void main() {
   TransactionViewData entry(
     int amount, {
     DateTime? date,
+    String name = 'Long category name',
+    String? note,
     CategoryType type = CategoryType.expense,
     String? parent = 'food',
   }) => TransactionViewData(
     id: 'tx',
-    note: null,
+    note: note,
     transactionDate: date ?? now,
     amount: amount,
     wallet: WalletViewData.empty(),
     category: CategoryViewData(
       id: 'sub',
-      name: 'Long category name',
+      name: name,
       type: type,
       icon: Icons.restaurant,
       color: Colors.blue,
@@ -100,5 +102,35 @@ void main() {
     );
     expect(find.text('-12.345.678.901 đ'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('long text keeps amount anchored and notes bounded', (
+    tester,
+  ) async {
+    final name = 'Danh mục chi tiêu gia đình ' * 12;
+    final note = 'Ghi chú dài không có khoảng trống\n${'a' * 300}';
+    Future<Offset> render(String label, String? description) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SizedBox(
+              width: 358,
+              child: TransactionItemCard(
+                transaction: entry(85000, name: label, note: description),
+                onTap: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      return tester.getTopRight(find.text('-85.000 đ'));
+    }
+
+    final initial = await render('Food', null);
+    expect(await render(name, note), initial);
+    expect(tester.widget<Text>(find.text(name)).maxLines, 1);
+    expect(tester.widget<Text>(find.text(note)).maxLines, 2);
   });
 }
