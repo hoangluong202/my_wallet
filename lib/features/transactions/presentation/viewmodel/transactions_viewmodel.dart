@@ -1,3 +1,4 @@
+import '../../domain/transaction_split.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import '../model/transaction_view_data.dart';
 import '../model/transaction_filter.dart';
@@ -61,6 +62,23 @@ class TransactionsViewModel {
   Future<String> addTransaction(TransactionPayload transaction) async {
     return await _transactionRepository.createTransaction(transaction);
   }
+
+  Future<void> splitTransaction(
+    TransactionViewData original,
+    List<SplitPart> parts,
+  ) => _transactionRepository.splitTransaction(
+    TransactionSplit(
+      id: original.id,
+      amount: original.amount,
+      type: original.category.type,
+      categoryId: original.category.id,
+      walletId: original.wallet.id,
+      date: original.transactionDate,
+      updatedAt: original.updatedAt,
+      note: original.note,
+      parts: parts,
+    ),
+  );
 
   Future<void> updateTransaction(TransactionPayload transaction) async {
     return await _transactionRepository.updateTransaction(transaction);

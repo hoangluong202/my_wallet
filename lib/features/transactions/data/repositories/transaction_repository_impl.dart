@@ -1,3 +1,4 @@
+import '../../domain/transaction_split.dart';
 import 'dart:async';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -41,6 +42,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       id: joinedData.wallet.id,
       name: joinedData.wallet.name,
       balance: joinedData.wallet.balance,
+      isArchived: joinedData.wallet.isArchived,
       iconCode: joinedData.wallet.iconCode,
       createdAt: joinedData.wallet.createdAt,
       updatedAt: joinedData.wallet.updatedAt,
@@ -282,6 +284,64 @@ class TransactionRepositoryImpl implements TransactionRepository {
     } catch (e) {
       throw Exception('Failed to create transaction: $e');
     }
+  }
+
+  @override
+  Future<void> splitTransaction(TransactionSplit split) async {
+    split.validate();
+    await _database.transaction(() async {
+      final dao = _database.transactionDao;
+      final row = await dao.getTransactionById(split.id);
+      if (row == null) throw StateError('This transaction no longer exists.');
+      final original = row.transaction;
+      if (original.amount != split.amount ||
+          original.walletId != split.walletId ||
+          original.categoryId != split.categoryId ||
+          original.transactionDate != split.date ||
+          original.note != split.note ||
+          original.updatedAt != split.updatedAt ||
+          row.category.type != split.type.name) {
+        throw StateError('Transaction changed. Reopen it before splitting.');
+      }
+      if (row.wallet.isArchived) {
+        throw StateError(
+          'Restore the wallet before splitting this transaction.',
+        );
+      }
+      if (await _database.debtDao.getByPrincipalTransaction(split.id) != null) {
+        throw StateError(
+          'A transaction linked to a debt or loan cannot be split.',
+        );
+      }
+      for (final id in split.parts.map((p) => p.categoryId).toSet()) {
+        final category = await _database.categoryDao.getCategoryById(id);
+        if (category?.type != row.category.type) {
+          throw StateError('Select a valid category of the original type.');
+        }
+      }
+
+      // Same wallet, type and total. Applying individual balance effects would double-count.
+      final now = DateTime.now();
+      for (final (index, part) in split.parts.indexed) {
+        final entry = TransactionsCompanion.insert(
+          id: index == 0 ? original.id : const Uuid().v4(),
+          categoryId: part.categoryId,
+          walletId: original.walletId,
+          amount: part.amount,
+          note: Value(part.note),
+          transactionDate: original.transactionDate,
+          createdAt: index == 0 ? original.createdAt : now,
+          updatedAt: now,
+        );
+        if (index == 0) {
+          if (!await dao.updateTransaction(entry)) {
+            throw StateError('Could not update the original transaction.');
+          }
+        } else {
+          await dao.insertTransaction(entry);
+        }
+      }
+    });
   }
 
   @override

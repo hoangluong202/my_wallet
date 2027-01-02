@@ -1,3 +1,4 @@
+import '../../domain/transaction_split.dart';
 import './../../domain/transaction.dart';
 import '../../presentation/form/transaction_payload.dart';
 
@@ -24,6 +25,7 @@ abstract class TransactionRepository {
     String? walletId,
   });
   Future<String> createTransaction(TransactionPayload transaction);
+  Future<void> splitTransaction(TransactionSplit split);
   Future<void> updateTransaction(TransactionPayload transaction);
   Future<void> deleteTransaction(String id);
 

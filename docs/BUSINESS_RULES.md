@@ -97,6 +97,14 @@
 - **Trạng thái:** Confirmed.
 - **AS-IS/GAP:** Mỗi lần thanh toán lưu ví thực hiện. Khi sửa giao dịch gốc sang ví khác, các lần trả hoặc thu trước đó vẫn thuộc ví ban đầu.
 
+### BR-TRANSACTION-003 — Tách giao dịch thu hoặc chi
+
+- Chỉ tách giao dịch từ 2đ trở lên trong ví đang hoạt động. Không tách giao dịch vay, cho vay hay giao dịch có hồ sơ công nợ.
+- Mỗi phần có số tiền tối thiểu 1đ, danh mục cùng loại với giao dịch gốc và ghi chú riêng. Khi chia đều, các phần đầu lần lượt nhận thêm 1đ cho đến khi hết phần dư.
+- Khi sửa số tiền, phần cuối nhận số còn lại. Khi sửa phần cuối, phần ngay trước đó tự điều chỉnh. Tổng các phần phải bằng số tiền gốc.
+- Sau xác nhận, phần đầu giữ ID và thời điểm tạo ban đầu. Các phần còn lại có ID mới. Mọi phần giữ cùng ví và ngày giờ giao dịch, có thể sửa hoặc xóa độc lập. Không có liên kết để tự động gộp lại.
+- Kiểm tra lại dữ liệu gốc và lưu tất cả trong cùng một giao dịch SQLite. Không ghi lại số dư ví. Nếu dữ liệu đã thay đổi hoặc lưu thất bại, hủy toàn bộ lần tách.
+
 ### BR-INCOME-001 — Thu nhập và chi phí phân biệt với vay/cho vay
 
 - **Module:** Income and Expense

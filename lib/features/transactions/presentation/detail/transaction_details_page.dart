@@ -3,6 +3,8 @@ import '../../../../core/widgets/header/detail_header.dart';
 import '../../../../core/widgets/dialogs/confirm_dialog.dart';
 import '../../../../core/widgets/notification_widget.dart';
 import '../form/edit_transaction_page.dart';
+import '../form/split_transaction_page.dart';
+import '../../../categories/domain/category.dart';
 import '../../../../core/di/injector.dart';
 import '../viewmodel/transactions_viewmodel.dart';
 import '../model/transaction_view_data.dart';
@@ -50,6 +52,29 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
                   onDelete: () => _onDelete(context, transaction),
                 ),
                 Expanded(child: TransactionDetailsCard(transaction)),
+                if (transaction.amount >= 2 &&
+                    !transaction.wallet.isArchived &&
+                    (transaction.category.type == CategoryType.expense ||
+                        transaction.category.type == CategoryType.income))
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.call_split_rounded),
+                      label: const Text('Split transaction'),
+                      onPressed: () async {
+                        final saved = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                SplitTransactionPage(original: transaction),
+                          ),
+                        );
+                        if (saved == true && context.mounted) {
+                          Navigator.pop(context, true);
+                        }
+                      },
+                    ),
+                  ),
               ],
             );
           },
